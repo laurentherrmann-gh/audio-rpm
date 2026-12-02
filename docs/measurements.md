@@ -567,6 +567,75 @@ tell 1st from the higher gears; whether it can do more needs the true gear besid
 the clips do not have and a recording with telemetry does (`npm run record`). Not built either,
 until there is one.
 
+## The game's own limits
+
+The game sends each car's idle rpm, max rpm and number of gears in its telemetry. Two community
+projects that log that telemetry keep a table of them for every car: dr2_logger (Philipp Erler, MIT
+licence) and dirt-rally-time-recorder. They agree on every car both list, and all 82 cars of the
+clips are in the first. They are now in `samples/dr2-cars.json` (`idle`, `redline`, `gears`), with
+the source.
+
+**The unit.** The tables hold the raw values, and they are radians per second, not rpm / 10 as is
+often said (and as this project assumed): 994.84 is exactly 9,500 rpm, 188.50 exactly 1,800, and
+almost every car comes out at a round number that way. The clips agree: on 15 cars the highest
+revs the reference hears are within 1.5% of the max rpm read as radians per second (Peugeot 205
+GTI 1.01, Porsche 911 SC RS 1.01, Peugeot 208 R2 1.01, BMW M2 1.04, Škoda Fabia Rally 1.00…); read
+as rpm / 10 they would all sit at 0.955. The packet code, the recorder (`npm run record`), `npm run
+listen` and the packets to SimHub now use radians per second: a recording's truth would otherwise
+have been 4.7% high, close to the 6% that counts as right, and its tone maps learned at the wrong
+tones.
+
+**The redline is not always the limiter.** On most cars the clips top out at or below the game's
+max rpm, but some rev past it: the hand-traced DS 21 holds its limiter at 7,100 rpm against a max of
+6,000, the Lancia Fulvia HF reaches 1.17 × its max, the SEAT Ibiza RX 1.13, the MG Metro 6R4 RX
+1.10. The max rpm is where the game's tach turns red and its shift lights end, so that is what it is
+used for here. Two cars read far above it, the Ford Sierra Cosworth RS500 (1.34) and the Subaru WRX
+STI RX (1.65): too far for a limiter, so those two are suspects for the reference reading a wrong
+tone, to check before trusting their scores.
+
+**For the page: yes.** Picking a car (or having it recognised) now sets the game's idle, redline and
+gear count, unless you set your own: the tach's red zone and dial, the shift lights and SimHub's
+max rpm match the game; the gear count stops at the car's top gear (the Ford Escort RS Cosworth has
+7); and the standstill that makes the gear sure is judged against the car's real idle (on the 80
+clips that changes nothing: the car is seen standing on the same 34).
+
+**For detection: no, and it showed a fault.** Two uses were measured on the 80 cars:
+
+- *Refusing rpm above the limit.* Wrong readings above 1.25 × the max rpm are 357 moments in
+  260,578 (0.14% of the time, 1.9% of the wrong ones); lower, the cars that rev past their max are
+  read right there. Not built.
+- *Searching only the car's range* (0.7 × idle to 1.15 × redline, as the page did with whatever was
+  set). On average nothing changes (92% either way), and some cars lose a lot: the DS 21's limiter
+  falls outside it (93% → 87% on its clip, 94% → 71% on the hand-traced one), and a high idle cuts
+  off the low tones of the Ford Mustang GT4 (86% → 73%: pitch-detection 69% → 2%) and the Subaru
+  Legacy RS (84% → 80%).
+
+The second showed what the page had been doing all along. The evaluations ran every car with a
+redline of 9,000, but the page's default is 7,500, so in the page the search stopped at 8,625 rpm:
+
+| page's default idle and redline (900, 7,500) | rpm right, evaluation's 800 and 9,000 | in the page |
+|---|---|---|
+| Ford Escort Mk II | 91% | 59% |
+| Renault Clio R.S. S1600 | 98% | 86% |
+| Opel Corsa Super 1600 | 95% | 86% |
+| Peugeot 306 Maxi | 95% | 86% |
+| SEAT Ibiza Kitcar | 96% | 89% |
+| Volkswagen Golf Kitcar | 87% | 82% |
+| all 80 cars | 92% | 91% |
+
+The detectors now search at least 560 to 10,350 rpm (the evaluations' range), widened when a car's
+settings go beyond it, whatever idle and redline are set to. `npm run eval-rpm -- --revs game` and
+`npm run eval-shifts -- --revs game` run each car with the game's values, as the page sets them:
+
+| each car with the game's idle, redline and gears | rpm right | steady | moving | clean shifts found | false | car seen standing |
+|---|---|---|---|---|---|---|
+| before (800 and 9,000 for all) | 92% | 96% | 72% | 309 of 363 | 7% | 34 clips |
+| now | 92% | 96% | 72% | 309 of 363 | 7% | 34 clips |
+
+No car moves by 2 points or more, the cylinder count is unchanged (72 of 80) and so is the
+simulator. What changed is the page, where the settings are rarely left at 9,000: the cars of the
+table above are now read as in the evaluations.
+
 ## What a stage adds: a voice and the road
 
 Everything above is measured on the engine alone. On a stage a co-driver calls the notes over it

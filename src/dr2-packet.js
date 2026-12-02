@@ -2,8 +2,13 @@
 //
 // Field offsets match open-source DR2 decoders (e.g. the cm-telemetry crate reads speed at
 // bytes 28..32, gear at 132..136, rpm at 148..152, track length at 244..248).
-// DR2 sends the three rpm fields divided by 10; RPM_DIVISOR lets you change that if
-// SimHub shows a value 10x off.
+// The game sends the three rpm fields as engine speed in radians per second (rpm × π/30), not rpm/10
+// as is often said: the cars' own values come out round that way (994.84 is 9,500 rpm, 188.50 is
+// 1,800), and the clips' limiters match them to 1% (docs/measurements.md, "The game's own limits").
+// Read as rpm/10 they would be 4.7% high. RPM_DIVISOR (packet value = rpm / divisor) overrides it.
+
+/** rpm per unit of the game's rpm fields: they are radians per second. */
+export const GAME_RPM_DIVISOR = 30 / Math.PI;
 
 export const DR2_FLOATS = 66;
 export const DR2_BYTES = DR2_FLOATS * 4;
@@ -34,7 +39,7 @@ export const FIELD = Object.freeze({
  * @param {{rpmDivisor?:number}} [opts]
  * @returns {Buffer}
  */
-export function buildDr2Packet(s, { rpmDivisor = 10 } = {}) {
+export function buildDr2Packet(s, { rpmDivisor = GAME_RPM_DIVISOR } = {}) {
   const buf = Buffer.alloc(DR2_BYTES);
   const set = (field, v) => buf.writeFloatLE(Number.isFinite(v) ? v : 0, FIELD[field] * 4);
   set('time', s.time);
@@ -53,7 +58,7 @@ export function buildDr2Packet(s, { rpmDivisor = 10 } = {}) {
 }
 
 /** Inverse of buildDr2Packet, for the listener tool and tests. */
-export function parseDr2Packet(buf, { rpmDivisor = 10 } = {}) {
+export function parseDr2Packet(buf, { rpmDivisor = GAME_RPM_DIVISOR } = {}) {
   if (buf.length < 256) throw new Error(`packet too short: ${buf.length} bytes (expected ${DR2_BYTES})`);
   const get = field => (FIELD[field] * 4 + 4 <= buf.length ? buf.readFloatLE(FIELD[field] * 4) : NaN);
   return {

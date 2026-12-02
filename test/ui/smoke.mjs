@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? '✓' : '✗'} ${
 const httpPort = await freePort(), udpPort = await freePort();
 const packets = [];
 const udp = createSocket('udp4');
-udp.on('message', m => { try { packets.push({ at: Date.now(), ...parseDr2Packet(m, { rpmDivisor: 10 }) }); } catch { /* not ours */ } });
+udp.on('message', m => { try { packets.push({ at: Date.now(), ...parseDr2Packet(m) }); } catch { /* not ours */ } });
 await new Promise(res => udp.bind(udpPort, '127.0.0.1', res));
 // learned profiles of its own, so that the checks do not depend on what this machine has learned: one car
 // with the game's rev limits, as a recording with telemetry gives them (npm run record, npm run learn-cars)
@@ -75,7 +75,8 @@ try {
   check('picking the Audi quattro sets 5 cylinders', await p.inputValue('#cylinders') === '5');
   await set('redline', '8500');
   await p.selectOption('#car', 'lancia-stratos');
-  check('another car has its own cylinders and the general redline', await p.inputValue('#cylinders') === '6' && await p.inputValue('#redline') === '7500');
+  check('another car has its own cylinders, and the game\'s idle, redline and gears from the car list', await p.inputValue('#cylinders') === '6' && await p.inputValue('#idle') === '1000' && await p.inputValue('#redline') === '8500' && await p.inputValue('#maxgear') === '5',
+    `${await p.inputValue('#cylinders')} · ${await p.inputValue('#idle')} / ${await p.inputValue('#redline')} / ${await p.inputValue('#maxgear')}`);
   await p.selectOption('#car', 'audi-sport-quattro-s1-e2');
   check('the Audi\'s redline is remembered', await p.inputValue('#redline') === '8500');
   await p.selectOption('#car', 'peugeot-205-gti');

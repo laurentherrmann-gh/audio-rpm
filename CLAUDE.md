@@ -63,5 +63,11 @@
   clean clip's: use it to check that a change does not only work on clean sound (table in
   `docs/measurements.md`, "What a stage adds"). The real test is a recording with the game's
   telemetry: `npm run record` (PC version), scored by `npm run eval-recording`.
+- `samples/dr2-cars.json` has each car's `idle`, `redline` and `gears`: the game's own values (telemetry,
+  from dr2_logger's table). The game's rpm fields are radians per second (`GAME_RPM_DIVISOR` = 30/π in
+  `src/dr2-packet.js`), not rpm/10. The page sets them when a car is picked; they are display settings:
+  the detectors' search range never gets narrower than `search` (560–10,350 rpm, `public/pipeline.js`),
+  because narrowing it to them costs cars that rev past their redline or idle high. `--revs game`
+  (eval-rpm, eval-shifts) runs each car with them, as the page does.
 - The user runs this on a Retina Mac (devicePixelRatio 2). Test UI changes at deviceScaleFactor 2.
   Canvas CSS height comes from `data-h`; never read it back from the canvas element.

@@ -79,6 +79,13 @@ export const DEFAULTS = Object.freeze({
   // for the shift detector. gyroWeight: what gyroball's word counts for on the path, against 1 for
   // pitch-detection's.
   combine: 'path', look: 0.03, shiftLook: 0.05, gyroWeight: 0.8,
+  // The rpm range the detectors search: from 0.7 × idle to `above` × redline, but never narrower than
+  // `search` (rpm). Idle and redline are display settings first (the tach, SimHub's shift lights, the
+  // gear's standstill): narrowing the search to them was measured on the 80 cars and gains nothing on
+  // average, while it cut off the top of every car that revs past 8,625 when the redline was left at
+  // 7,500 (Escort Mk II 91% → 59%), the limiter of cars that rev past the game's redline (DS 21 94% → 71%),
+  // and the low tones of others when idle is set high (Mustang GT4 86% → 73%).
+  above: 1.15, search: [560, 10350],
   tones: true, carKey: null, lockedIsKnown: false, firingMargin: 3, firingClear: 5, firingOver: 3, firingSwitch: 0.5, firingConfirm: 0.06, firingGap: 0.08, firingKeep: 2, firingNear: 0.25, autoCandidates: RALLY_CYLINDERS, rpmMin: 400, rpmMax: 10500, idle: 900, redline: 7500,
   scale: { gyro: 1, pd: 1 },
   // every: s between gyroball analyses. Its window is 171 ms: analysing it on every 5 ms chunk gave
@@ -255,15 +262,21 @@ export class Pipeline {
   }
 
   band() {
-    const { idle, redline, cylinders } = this.cfg;
+    const { cylinders } = this.cfg, { lo: idle, hi: redline } = this.revRange();
     if (cylinders === 'auto' && this.carCyl === null) {
       // every still-plausible engine, even once a count is locked: a wrong lock must not narrow the
       // search so far that the tone proving it wrong (via the rpm gating) is never heard
       const cands = this.candidates();
-      return { fLo: firingHz(idle * 0.7, Math.min(...cands)), fHi: firingHz(redline * 1.15, Math.max(...cands)) };
+      return { fLo: firingHz(idle, Math.min(...cands)), fHi: firingHz(redline, Math.max(...cands)) };
     }
     const n = this.cylinders();
-    return { fLo: firingHz(idle * 0.7, n), fHi: firingHz(redline * 1.15, n) };
+    return { fLo: firingHz(idle, n), fHi: firingHz(redline, n) };
+  }
+
+  /** The rpm range searched: the settings' range, never narrower than `search`. */
+  revRange() {
+    const { idle, redline, above, search } = this.cfg;
+    return { lo: Math.min(idle * 0.7, search[0]), hi: Math.max(redline * above, search[1]) };
   }
 
   /** Cylinder state for the page. */
@@ -534,7 +547,7 @@ export class Pipeline {
   byTones(key, f0, N, chosen) {
     const maps = this.toneMap();
     if (!maps || !this.cfg.tones) return { f: chosen, backed: false };
-    const { db, binHz } = this.gyroSpec, scale = this.cfg.scale[key], top = this.cfg.redline * 1.15;
+    const { db, binHz } = this.gyroSpec, scale = this.cfg.scale[key], top = this.revRange().hi;
     const { margin, sure, fits } = { ...TONES, ...this.cfg.toneRule };
     let best = chosen, dBest = Infinity, dChosen = null, dFound = null;
     for (const m of [1, 0.5, 2, 3, 4, 5, 6, 8]) {
@@ -582,7 +595,7 @@ export class Pipeline {
     let winS = p.maxWin, fNow = null;
     const tr = this.trackers.pd;
     if (p.adaptive && p.algo !== 'hps' && tr.x !== null) {
-      fNow = firingHz(Math.max(tr.x / this.cfg.scale.pd, this.cfg.idle * 0.7), cyl);
+      fNow = firingHz(Math.max(tr.x / this.cfg.scale.pd, this.revRange().lo), cyl);
       winS = Math.min(p.maxWin, Math.max(p.minWin, p.periods / (0.6 * fNow)));
     }
     // short windows: full-rate stream (cheap at that length, and exact for high tones)

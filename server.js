@@ -11,7 +11,7 @@ import { createSocket } from 'node:dgram';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { buildDr2Packet } from './src/dr2-packet.js';
+import { buildDr2Packet, GAME_RPM_DIVISOR } from './src/dr2-packet.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HTTP_PORT = Number(process.env.HTTP_PORT || 8777);
@@ -40,7 +40,7 @@ const SIMHUB_HOST = process.env.SIMHUB_HOST || '127.0.0.1';
 const SIMHUB_PORT = Number(process.env.SIMHUB_PORT || 20777);
 const SEND_HZ = Number(process.env.SEND_HZ || 60);   // at least this often while the rpm is fresh
 const MAX_HZ = Number(process.env.MAX_HZ || 250);    // an rpm is forwarded as it arrives, up to this rate
-const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || 10);
+const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || GAME_RPM_DIVISOR);
 const STALE_MS = 1500; // stop sending when the page goes quiet
 let udpOn = /^(1|on|true|yes)$/i.test(process.env.SIMHUB_UDP || '');
 
@@ -153,5 +153,5 @@ const listen = (server, host) => new Promise((resolve, reject) => {
 for (let i = 0; i < servers.length; i++) await listen(servers[i], HTTP_HOSTS[i]);
 console.log(`audio-rpm ${versionText}`);
 console.log(`audio-rpm UI:           http://localhost:${HTTP_PORT}`);
-console.log(`SimHub UDP target:      ${SIMHUB_HOST}:${SIMHUB_PORT} (DiRT Rally 2.0 format, rpm/${RPM_DIVISOR}, sent as it arrives, ${SEND_HZ}–${MAX_HZ} Hz)`);
+console.log(`SimHub UDP target:      ${SIMHUB_HOST}:${SIMHUB_PORT} (DiRT Rally 2.0 format, rpm/${+RPM_DIVISOR.toFixed(4)}, sent as it arrives, ${SEND_HZ}–${MAX_HZ} Hz)`);
 console.log(`UDP output:             ${udpOn ? 'ON' : 'paused (toggle in the page, or SIMHUB_UDP=on)'}`);

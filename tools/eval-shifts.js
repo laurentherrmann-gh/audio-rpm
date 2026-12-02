@@ -23,6 +23,7 @@ const dir = path.resolve(ROOT, opt('dir', 'samples/dr2'));
 const manifest = JSON.parse(readFileSync(path.resolve(ROOT, opt('manifest', 'samples/dr2-cars.json')), 'utf8'));
 const only = opt('only') ? new Set(opt('only').split(',').map(Number)) : null;
 const trial = opt('cfg') ? JSON.parse(opt('cfg')) : null; // pipeline settings to try (writes results-shifts-some.md)
+const revsGame = opt('revs') === 'game'; // --revs game: each car's idle, redline and gears from the car list, as the page sets them
 const mix = opt('mix'); // stage sounds added to what the detectors hear, e.g. --mix speech:0,road:-6 (see lib/mix.js)
 // the cars' tone maps, as the page has them once npm run learn-cars has run
 const profilesFile = path.join(dir, 'car-profiles.json');
@@ -112,7 +113,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const live = [], heard = mix ? mixIn(samples, fs, mix, n) : samples;
     let last = null, stoodAt = null;
     const key = slug(car.car), maps = learned?.cars[key]?.tones;
-    replay(heard, fs, { cylinders: car.cylinders, carKey: key, ...REVS, ...(car.scale ? { scale: { gyro: car.scale, pd: car.scale } } : null), ...trial }, (t, r) => {
+    replay(heard, fs, { cylinders: car.cylinders, carKey: key, ...(revsGame && car.redline ? { idle: car.idle, redline: car.redline, maxGear: car.gears } : REVS), ...(car.scale ? { scale: { gyro: car.scale, pd: car.scale } } : null), ...trial }, (t, r) => {
       const e = r.gear?.last;
       if (r.gear?.stoodAt != null && stoodAt === null) stoodAt = t;
       if (e && e !== last) { last = e; live.push({ at: e.at, t: e.t, dir: e.dir, ratio: e.ratio }); }
@@ -140,7 +141,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     '| # | car | cyl | clean shifts | found | missed | other live: real | false | not judged |', '|---|---|---|---|---|---|---|---|---|',
     ...rows.map(r => `| ${r.n} | ${r.car} | ${r.cylinders} | ${r.truth} | ${r.found.length} | ${r.missed.length} | ${r.alsoTrue} | ${r.falseOnes.length} | ${r.unjudged} |`),
   ];
-  const outFile = path.join(dir, `results-shifts${mix ? '-mix' : ''}${only || trial ? '-some' : ''}.md`);
+  const outFile = path.join(dir, `results-shifts${mix ? '-mix' : ''}${revsGame ? '-revs' : ''}${only || trial ? '-some' : ''}.md`);
   writeFileSync(outFile, lines.join('\n') + '\n');
   console.log(`\n${lines[4]}\nWrote ${path.relative(ROOT, outFile)}`);
 }

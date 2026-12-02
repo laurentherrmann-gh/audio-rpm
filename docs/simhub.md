@@ -20,7 +20,7 @@ SIMHUB_UDP=on SIMHUB_HOST=192.168.1.50 npm start     # IP of the Windows PC runn
 | `HTTP_HOST` | `127.0.0.1` and `::1` | the page and its control socket answer on this computer only (both local addresses, so `localhost` always reaches this server); `0.0.0.0` opens them to the network |
 | `SEND_HZ` | `60` | packets per second to SimHub at least, while the rpm is fresh |
 | `MAX_HZ` | `250` | each new rpm is forwarded as it arrives, up to this rate (`60` if SimHub minds) |
-| `RPM_DIVISOR` | `10` | DR2 sends rpm / 10; set to `1` if SimHub shows rpm 10× too high |
+| `RPM_DIVISOR` | `9.5493` (30/π) | the game sends engine speed in radians per second, and so does the server: SimHub gets the same values as from the game. Not rpm / 10, as is often said: that is 4.7% off |
 
 The rpm (the detector on the tach: **combined** by default), the gear and the idle and redline settings
 go from the detection worker straight to the server, and from there to SimHub as each one arrives.

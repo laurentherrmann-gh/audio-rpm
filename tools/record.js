@@ -24,14 +24,14 @@ import { createSocket } from 'node:dgram';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDr2Packet } from '../src/dr2-packet.js';
+import { parseDr2Packet, GAME_RPM_DIVISOR } from '../src/dr2-packet.js';
 import { ClockMap, TELEMETRY_COLUMNS, floatWavHeader, recordingName, slug, telemetryRow } from './lib/recording.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
 const FS = 48000, PORT = Number(opt('port', 20777)), DEVICE = opt('device', 'BlackHole 2ch');
-const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || 10);
+const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || GAME_RPM_DIVISOR);
 
 /** The audio inputs ffmpeg sees on a Mac: [{ index, name }]. */
 function audioInputs() {

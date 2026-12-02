@@ -29,7 +29,8 @@ like; it skips what is done. (It is not `npm init`, which is npm's own command.)
 ## Use
 
 - **Car** (top bar): pick the car, or **Auto · recognise** to have it named from its sound. The car
-  sets the cylinder count; without one, the count is detected from the sound.
+  sets the cylinder count; without one, the count is detected from the sound. It also sets the
+  game's own idle, redline and number of gears (tach, shift lights, SimHub), unless you set your own.
 - **Tachometer**: the combined RPM of two detectors, the gear, shift lights. The gear is counted
   from 1st by the shifts, so press Start before the car sets off. It is dim with a **?** (as in
   **2?**) while the car could be in a higher gear than counted, until it has stood at idle for a

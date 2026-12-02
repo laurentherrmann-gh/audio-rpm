@@ -2,10 +2,10 @@
 //   npm run listen                 (port 20777)
 //   PORT=20778 npm run listen
 import { createSocket } from 'node:dgram';
-import { parseDr2Packet } from '../src/dr2-packet.js';
+import { parseDr2Packet, GAME_RPM_DIVISOR } from '../src/dr2-packet.js';
 
 const PORT = Number(process.env.PORT || 20777);
-const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || 10);
+const RPM_DIVISOR = Number(process.env.RPM_DIVISOR || GAME_RPM_DIVISOR);
 const sock = createSocket('udp4');
 let count = 0, last = null, bytes = 0;
 

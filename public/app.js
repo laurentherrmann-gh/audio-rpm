@@ -119,16 +119,17 @@ async function loadCars() {
 }
 /** Calibration a car starts from: 1, or the manifest's factor for a car whose loudest rhythm is not the firing tone. */
 const carScales = key => { const k = carByKey(key)?.scale ?? 1; return { gyro: k, pd: k }; };
-function applyRevs(key) { // a car's remembered idle, redline and calibration (or the no-car ones) into the settings
-  // what you set for the car comes first; then what the game itself said in a recording with telemetry
-  // (npm run record, npm run learn-cars); then the no-car values
-  const own = profiles[key], game = carProfiles?.cars?.[key]?.revs, p = own ?? (game ? { idle: game.idle, redline: game.redline } : profiles['']);
+function applyRevs(key) { // a car's idle, redline, gear count and calibration into the settings
+  // What you set for the car comes first; then what the game said in a recording with telemetry (npm run
+  // record, npm run learn-cars); then the game's own values from the car list; then the no-car ones.
+  const own = profiles[key], recorded = carProfiles?.cars?.[key]?.revs, listed = carByKey(key), game = recorded ?? (listed?.redline ? listed : null);
+  const p = own ?? (game ? { idle: game.idle, redline: game.redline } : profiles['']);
   $('idle').value = p.idle; $('redline').value = p.redline;
   if (!own && game?.gears) $('maxgear').value = game.gears;
   for (const id of ['idle', 'redline', 'maxgear']) store.set(id, val(id));
   scales = { ...carScales(key), ...(own ? own.scales : null) }; // a calibration belongs to one car's sound
   store.set('scales', scales); showScales();
-  return { own, text: `idle ${p.idle} · redline ${p.redline} rpm` + (!own && game ? `${game.gears ? ` · ${game.gears} gears` : ''} (the game's own, from a recording)` : '') };
+  return { own, text: `idle ${p.idle} · redline ${p.redline} rpm` + (!own && game ? `${game.gears ? ` · ${game.gears} gears` : ''} (the game's own${recorded ? ', from a recording' : ''})` : '') };
 }
 /** Remember the current idle, redline and calibration for the car they belong to. */
 function saveProfile() {
@@ -485,7 +486,8 @@ function drawTach() {
   const k = feed(), other = k === 'gyro' ? 'pd' : 'gyro'; // combined: the thin needle is gyroball
   const color = { gyro: css('--gyro'), pd: css('--pd'), fused: css('--accent') };
   const rpm = last?.[k]?.rpm ?? null, rpmOther = last?.[other]?.rpm ?? null;
-  const max = Math.ceil((S.redline * 1.1) / 1000) * 1000;
+  // room above the redline: some cars rev past it (the game's redline for the DS 21 is 6,000, its limiter 7,100)
+  const max = Math.ceil((S.redline * 1.2) / 1000) * 1000;
 
   // shift lights: 15 LEDs from 72% to 97% of redline; all flash blue at the limiter
   const n = 15, lo = S.redline * 0.72, hi = S.redline * 0.97, ledW = Math.min(22, (w - 40) / n - 4);

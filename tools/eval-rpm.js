@@ -34,6 +34,7 @@ const only = opt('only') ? new Set(opt('only').split(',').map(Number)) : null;
 const auto = opt('cylinders') === 'auto';
 const trial = opt('cfg') ? JSON.parse(opt('cfg')) : null; // settings to try, e.g. --cfg '{"tracker":{"tau":0.03}}' (writes results-rpm-some.md)
 const mix = opt('mix'); // stage sounds added to what the detectors hear, e.g. --mix speech:0,road:-6 (the reference stays the clean clip's)
+const revsGame = opt('revs') === 'game'; // --revs game: each car's idle, redline and gears from the car list, as the page sets them (default: 800 and 9,000 for all)
 const tonesMode = opt('tones', 'learned'), BLOCK = 4; // s: with --tones split, even blocks teach and odd ones are scored
 const profilesFile = path.join(dir, 'car-profiles.json');
 const learned = tonesMode === 'learned' && !auto && existsSync(profilesFile) ? loadProfiles(JSON.parse(readFileSync(profilesFile, 'utf8'))) : null;
@@ -79,7 +80,7 @@ for (const { car, n, file } of todo) {
   const score = (map, keep = () => true) => {
     const tally = Object.fromEntries(KEYS.map(k => [k, {}])), pace = { steady: [0, 0], moving: [0, 0] }; // pace: [steps, steps where the combined rpm is right]
     let scored = 0;
-    const cfg = { cylinders: auto ? 'auto' : car.cylinders, autoCandidates: CYLINDERS.filter(c => c <= 8), idle: 800, redline: 9000, carKey: key, ...(car.scale && !auto ? { scale: { gyro: car.scale, pd: car.scale } } : null), ...trial };
+    const cfg = { cylinders: auto ? 'auto' : car.cylinders, autoCandidates: CYLINDERS.filter(c => c <= 8), ...(revsGame && car.redline ? { idle: car.idle, redline: car.redline, maxGear: car.gears } : { idle: 800, redline: 9000 }), carKey: key, ...(car.scale && !auto ? { scale: { gyro: car.scale, pd: car.scale } } : null), ...trial };
     replay(heard, fs, cfg, (t, r) => {
       const truth = at(t);
       if (truth === null || !keep(t)) return;
@@ -137,7 +138,7 @@ const lines = [
   }),
 ];
 // a run on a few cars (--only) must not replace the table of all of them
-const outFile = path.join(dir, `results-rpm${auto ? '-auto' : ''}${splitRun ? '-split' : tonesMode === 'off' && !auto ? '-plain' : ''}${mix ? '-mix' : ''}${only || trial ? '-some' : ''}.md`);
+const outFile = path.join(dir, `results-rpm${auto ? '-auto' : ''}${splitRun ? '-split' : tonesMode === 'off' && !auto ? '-plain' : ''}${mix ? '-mix' : ''}${revsGame ? '-revs' : ''}${only || trial ? '-some' : ''}.md`);
 writeFileSync(outFile, lines.join('\n') + '\n');
 console.log('\n' + lines.slice(4, 4 + 9 * (splitRun ? 2 : 1) * groups.length).filter(l => /all cars|^\| (combined|pitch|gyroball|\|)|^Combined/.test(l)).slice(0, splitRun ? 12 : 6).join('\n'));
 console.log(`Wrote ${path.relative(ROOT, outFile)}`);
