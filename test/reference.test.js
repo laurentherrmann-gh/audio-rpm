@@ -67,3 +67,18 @@ test('shifts read from the reference rpm (the truth eval-shifts scores against):
   assert.equal(judge(up.t + 0.05, 'down'), 'false');
   assert.equal(judge(up.t + 1.2, 'up'), 'false');
 });
+
+test('with the car\'s redline given, no stretch is read at an order that puts its revs far above it', () => {
+  // the same drive, but told the redline is half of what the engine reaches: the order that fits the
+  // tones would put the revs at twice that redline, so each stretch takes a multiple of it instead
+  // (on the real clips this is a firing tone read at half its order: Ford Sierra RS500, Subaru WRX STI RX)
+  const fs = 48000, seconds = 14, schedule = makeNoIdleSchedule({ redline: 7000 });
+  const samples = synthesize(schedule, { fs, seconds, cylinders: 4, cycleLevel: 0.2 });
+  const free = referenceRpm(samples, fs, { cylinders: 4 }), told = referenceRpm(samples, fs, { cylinders: 4, redline: 3500 });
+  const top = r => { const v = r.rpm.filter((x, i) => r.sure[i] && x > 0).sort((a, b) => a - b); return v[Math.floor(0.9 * (v.length - 1))]; };
+  assert.ok(top(free) > 1.5 * 3500, 'the drive does rev past that redline');
+  assert.ok(top(told) <= REF.overRedline * 3500, `told the redline, the reference stays below ${REF.overRedline} × it (${Math.round(top(told))})`);
+  assert.ok(told.stretches.some(s => s.capped), 'and says which stretches it changed');
+  // the real redline changes nothing
+  assert.deepEqual(referenceRpm(samples, fs, { cylinders: 4, redline: 7000 }).rpm, free.rpm);
+});

@@ -109,7 +109,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!todo.length) { console.error('No car files: run npm run init (or npm run fetch-dr2) first.'); process.exit(1); }
   const rows = [];
   for (const { car, n, file } of todo) {
-    const { fs, samples } = readWav(file), ref = referenceRpm(samples, fs, { cylinders: car.cylinders }), truth = referenceShifts(ref, car.cylinders);
+    const { fs, samples } = readWav(file), ref = referenceRpm(samples, fs, { cylinders: car.cylinders, redline: car.redline }), truth = referenceShifts(ref, car.cylinders);
     const live = [], heard = mix ? mixIn(samples, fs, mix, n) : samples;
     let last = null, stoodAt = null;
     const key = slug(car.car), maps = learned?.cars[key]?.tones;

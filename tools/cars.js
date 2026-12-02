@@ -57,7 +57,7 @@ function addPart(p, car, source, frames, tones = null, extra = null) {
  */
 function tonesOf(car) {
   if (!car.cylinders) return null;
-  const { fs, samples } = readWav(car.file), { map, frames } = learnTones(samples, fs, car.cylinders, car.rpmAt ? { rpmAt: car.rpmAt } : {});
+  const { fs, samples } = readWav(car.file), { map, frames } = learnTones(samples, fs, car.cylinders, car.rpmAt ? { rpmAt: car.rpmAt } : { redline: car.redline });
   return frames >= TONES.minFrames ? map : null;
 }
 const isRecording = file => existsSync(file.replace(/\.wav$/i, '.telemetry.csv'));

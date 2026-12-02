@@ -30,6 +30,9 @@ export const REF = Object.freeze({
   minFractional: 0.12, minExplained: 0.8, // to call a stretch's order "sure"
   minSeconds: 1.2,          // a stretch shorter than this can't say which order it is
   rpmMin: 450, rpmMax: 10500,
+  overRedline: 1.25,        // with the car's redline given: no stretch's revs (its upper 10%) above this × redline.
+                            //   Cars do rev past the game's redline (the DS 21 to 1.19 ×), but not this far: a stretch
+                            //   that would is a tone read at half its order (Ford Sierra RS500, Subaru WRX STI RX)
   chainGap: 2.5,            // s: stretches this close, whose tone carries on within chainRatio…
   chainRatio: [0.6, 1.45],  // …(a gear shift moves it by less; a switch to another tone by more) are one tone
   chainTypical: [0.8, 1.25],
@@ -168,15 +171,20 @@ export function ridgeOrder(db) {
 
 /**
  * Reference rpm of a recording. `cylinders`, when known, only settles which of two orders a tone is
- * where two stretches of it disagree; everything else is read from the sound.
+ * where two stretches of it disagree; `redline`, when known (the game's, samples/dr2-cars.json), rules
+ * out an order that would put a stretch's revs far above it. Everything else is read from the sound.
  * @returns {{ t:number[], rpm:(number|null)[], sure:boolean[], hz:(number|null)[], order:(number|null)[], stretches:object[] }}
  *   one value per REF.hop, t = centre of the analysis window;
  *   sure = the order of the ridge was read from the tones around it (not assumed from neighbours);
  *   hz = the tone that was followed, order = its engine order (per turn of the crank: the firing
  *   tone of a four is order 2), so rpm = 60 × hz / order
  */
-export function referenceRpm(samples, fsIn, { cylinders = null } = {}) {
+export function referenceRpm(samples, fsIn, { cylinders = null, redline = null } = {}) {
   const { x, fs } = decimate(samples, fsIn), r = ridge(x, fs), n = r.hz.length;
+  const rpmMax = redline ? Math.min(REF.rpmMax, REF.overRedline * redline) : REF.rpmMax;
+  // plausible: the stretch's typical revs within the limits, and its upper revs not above the top
+  // (the upper revs are checked only against a redline: without one, the reference is as it always was)
+  const fits = (s, j) => { const rpm = (120 * s.hz) / j; return rpm >= REF.rpmMin && rpm <= REF.rpmMax && (!redline || (120 * s.hzHi) / j <= rpmMax); };
   const t = Array.from({ length: n }, (_, i) => r.offset + i * r.hop);
   // unbroken stretches of the ridge
   const stretches = [];
@@ -193,14 +201,27 @@ export function referenceRpm(samples, fsIn, { cylinders = null } = {}) {
     s.seconds = (s.b - s.a + 1) * r.hop;
     const med = r.hz.slice(s.a, s.b + 1).sort((p, q) => p - q);
     s.hz = med[med.length >> 1];
+    s.hzHi = med[Math.floor(0.9 * (med.length - 1))];
     s.j = null;
     if (s.seconds < REF.minSeconds) continue;
     const o = orderSpectrum(x, fs, t.slice(s.a, s.b + 1), r.hz.slice(s.a, s.b + 1));
     if (!o || o.windows < 2) continue;
     const q = ridgeOrder(o.db);
-    const rpm = (120 * s.hz) / q.j;
     // sure = tones at fractions of the ridge are clearly there, and this order accounts for nearly all tones
-    if (rpm >= REF.rpmMin && rpm <= REF.rpmMax && q.fractional >= REF.minFractional && q.explained[q.j - 1] >= REF.minExplained) { s.j = q.j; s.sure = true; }
+    // (a multiple of it explains them as well: where the order read would put the revs above the
+    // redline, a multiple that does not is taken, the cylinder count's own orders first)
+    let j = q.j;
+    // only where it is the redline that rules the order out (above the general ceiling alone, the
+    // stretch stays unsure, as without a redline: the MG Metro 6R4 RX does rev past 10,500)
+    const tooHigh = redline && (120 * s.hzHi) / q.j > REF.overRedline * redline;
+    if (tooHigh) {
+      const ms = [...new Set([2, 3, 4].map(m => m * q.j).concat(cylinders ? [cylinders, 2 * cylinders, cylinders / 2] : []))]
+        .filter(c => c > q.j && c % q.j === 0 && c <= 2 * REF.maxJ && fits(s, c)).sort((x, y) => x - y);
+      // the firing tone first (the loudest tone of most engines), then twice it, then half
+      j = (cylinders ? [cylinders, 2 * cylinders, cylinders / 2].find(c => ms.includes(c)) : null) ?? ms[0] ?? q.j;
+      if (j !== q.j) s.capped = true;
+    }
+    if (fits(s, j) && q.fractional >= REF.minFractional && q.explained[q.j - 1] >= REF.minExplained) { s.j = j; s.sure = true; }
     s.read = q.j; s.fractional = q.fractional;
   }
   // The same tone carried on from one stretch to the next (no jump to another tone between them) is
@@ -234,9 +255,8 @@ export function referenceRpm(samples, fsIn, { cylinders = null } = {}) {
       ?? orders.find(c => orders.every(o => c % o === 0) && fair(c)) ?? orders.sort((x, y) => weight(y) - weight(x))[0];
     for (const s of sure) {
       if (s.j === j) continue;
-      const rpm = (120 * s.hz) / j;
       // its own reading is not contradicted, only sharpened (or, with the count given, coarsened to the firing tone)
-      s.sure = (j % s.j === 0 || (j === cylinders && s.j % j === 0)) && rpm >= REF.rpmMin && rpm <= REF.rpmMax;
+      s.sure = (j % s.j === 0 || (j === cylinders && s.j % j === 0)) && fits(s, j);
       s.j = s.sure ? j : null;
       s.chained = true;
     }
@@ -246,11 +266,11 @@ export function referenceRpm(samples, fsIn, { cylinders = null } = {}) {
   for (const s of stretches) {
     if (s.j) continue;
     const near = [...sure].sort((p, q) => Math.abs((p.a + p.b) / 2 - (s.a + s.b) / 2) - Math.abs((q.a + q.b) / 2 - (s.a + s.b) / 2));
-    for (const c of near) { const rpm = (120 * s.hz) / c.j; if (rpm >= REF.rpmMin && rpm <= REF.rpmMax) { s.j = c.j; break; } }
+    for (const c of near) if (fits(s, c.j)) { s.j = c.j; break; }
   }
   const rpm = new Array(n).fill(null), ok = new Array(n).fill(false), order = new Array(n).fill(null);
   for (const s of stretches) if (s.j) for (let i = s.a; i <= s.b; i++) { rpm[i] = (120 * r.hz[i]) / s.j; ok[i] = Boolean(s.sure); order[i] = s.j / 2; }
-  return { t, rpm, sure: ok, hz: r.hz, order, stretches: stretches.map(s => ({ from: +t[s.a].toFixed(2), to: +t[s.b].toFixed(2), hz: +s.hz.toFixed(1), j: s.j, sure: Boolean(s.sure), read: s.read ?? null })) };
+  return { t, rpm, sure: ok, hz: r.hz, order, stretches: stretches.map(s => ({ from: +t[s.a].toFixed(2), to: +t[s.b].toFixed(2), hz: +s.hz.toFixed(1), j: s.j, sure: Boolean(s.sure), read: s.read ?? null, ...(s.capped ? { capped: true } : null) })) };
 }
 
 /**

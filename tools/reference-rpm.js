@@ -8,13 +8,16 @@
 //                     are in its header lines (they start with #)
 //   <clip>.tacho.wav  with --tacho: stereo, left = the sound, right = one pulse per turn of the crank
 //                     where the reference is sure (what order-analysis tools take as a tacho channel)
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readWav, writeWav } from './lib/audio.js';
 import { referenceRpm, referenceCsv, tachoPulses } from './lib/reference.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// a clip of the car list (NN-name.wav) is analysed knowing its car: cylinder count and the game's redline
+const manifest = existsSync(path.join(ROOT, 'samples/dr2-cars.json')) ? JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2-cars.json'), 'utf8')).cars : [];
+const carOf = file => { const m = path.basename(file).match(/^(\d\d)-/); return m ? manifest[Number(m[1]) - 1] ?? null : null; };
 const argv = process.argv.slice(2), tacho = argv.includes('--tacho');
 let files = argv.filter(a => !a.startsWith('--'));
 if (!files.length) {
@@ -24,7 +27,7 @@ if (!files.length) {
 if (!files.length) { console.error('No recordings: give WAV files, or run npm run fetch-dr2 first.'); process.exit(1); }
 
 for (const file of files) {
-  const { fs, samples } = readWav(file), ref = referenceRpm(samples, fs), base = file.replace(/\.wav$/i, '');
+  const { fs, samples } = readWav(file), car = carOf(file), ref = referenceRpm(samples, fs, { cylinders: car?.cylinders ?? null, redline: car?.redline ?? null }), base = file.replace(/\.wav$/i, '');
   writeFileSync(`${base}.rpm.csv`, referenceCsv(ref, { source: path.basename(file), fs }));
   if (tacho) writeWav(`${base}.tacho.wav`, [samples, tachoPulses(ref, fs, samples.length)], fs);
   const sure = ref.sure.filter(Boolean).length / ref.sure.length, known = ref.rpm.filter((v, i) => v !== null && ref.sure[i]);

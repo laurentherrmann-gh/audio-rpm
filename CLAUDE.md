@@ -35,6 +35,10 @@
 - The reference (`tools/lib/reference.js`) has been wrong before (a tone read as two different orders
   in neighbouring stretches). When a car reads "half" or "double" for a whole stretch, check the
   reference's stretches for that car before blaming the detectors.
+  It takes the car's redline (no stretch above 1.25 × it; without a redline it is as before). Judge a
+  change to it with the detectors without tone maps against both versions (`eval-rpm -- --tones off`
+  and `-- --tones off --ref no-redline`, or moment by moment where they disagree), then relearn the
+  tone maps (`npm run learn-cars`), which are learned from it.
 - `npm run eval-rpm` scores each rpm on the real clips (`samples/dr2/`, not in the repo) against an
   offline reference (`tools/lib/reference.js`). Re-run it after touching `firingTone`, the detectors
   or the fusion, and update the table in `docs/measurements.md` ("Is the rpm right?"). A change that helps one car

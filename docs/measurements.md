@@ -337,8 +337,11 @@ of its clip, the detectors scored on the rest, without and with it:
 
 | combined rpm right | all | 4-cyl (68) | 5-cyl (1) | 6-cyl (8) | 8-cyl (3) | on a wrong tone |
 |---|---|---|---|---|---|---|
-| without the tone maps | 91% | 92% | 67% | 86% | 78% | 2% |
-| **with them** | **92%** | 93% | **76%** | **90%** | **85%** | **1%** |
+| without the tone maps | 91% | 92% | 67% | 85% | 79% | 2% |
+| **with them** | **92%** | 93% | **76%** | **90%** | **86%** | **1%** |
+
+(Scored on the reference corrected against the redline, below. The first measurement, on the
+reference before: 91, 92, 67, 86, 78% without and 92, 93, 76, 90, 85% with.)
 
 9 cars gain 2 points or more (Porsche 911 RGT 67 → 93%, Audi quattro 67 → 76%, Datsun 240Z
 80 → 88%, Ford Mustang GT4 80 → 88%, Subaru Impreza 1995 85 → 92%), 2 lose 2 or 3. Most cars were
@@ -352,10 +355,10 @@ does with these recordings):
 
 | | all | 4-cyl (68) | 5-cyl (1) | 6-cyl (8) | 8-cyl (3) |
 |---|---|---|---|---|---|
-| pitch-detection | 84% | 85% | 56% | 76% | 65% |
-| gyroball | 75% | 76% | 64% | 73% | 70% |
-| **combined** (the path, 30 ms back) | **92%** | 92% | 76% | 91% | 83% |
-| combined, without the maps (`--tones off`) | 91% | 92% | 69% | 83% | 71% |
+| pitch-detection | 83% | 85% | 56% | 73% | 64% |
+| gyroball | 75% | 75% | 64% | 73% | 68% |
+| **combined** (the path, 30 ms back) | **92%** | 93% | 76% | 90% | 83% |
+| combined, without the maps (`--tones off`) | 91% | 92% | 69% | 83% | 72% |
 | combined the first way (the rules: `--cfg '{"combine":"rules"}'`) | 86% | 87% | 69% | 81% | 70% |
 
 72 of the 78 scored cars are at 80% or more, 61 at 90% or more; the median car is at 93%. (The first
@@ -482,7 +485,7 @@ launch).
 
 | | first detector (a fast, short change of the rpm) | break between two lines, on the rules' rpm | **now**: the same on the path, longer gap, quick step |
 |---|---|---|---|
-| clean shifts found | 243 of 313 (78%) | 300 of 363 (83%) | **309 of 363 (85%)** |
+| clean shifts found | 243 of 313 (78%) | 300 of 363 (83%) | **309 of 363 (85%)**; on the corrected reference 361 of 423 (85%) |
 | live shifts judged false | 214 of 644 (33%) | 46 of 445 (10%) | **31 of 433 (7%)** |
 | live shifts not judged | 1,584 (20 per clip) | 527 (7 per clip) | 517 (6 per clip) |
 | reported after the shift | 225 ms | 314 ms | 366 ms |
@@ -590,8 +593,43 @@ max rpm, but some rev past it: the hand-traced DS 21 holds its limiter at 7,100 
 6,000, the Lancia Fulvia HF reaches 1.17 × its max, the SEAT Ibiza RX 1.13, the MG Metro 6R4 RX
 1.10. The max rpm is where the game's tach turns red and its shift lights end, so that is what it is
 used for here. Two cars read far above it, the Ford Sierra Cosworth RS500 (1.34) and the Subaru WRX
-STI RX (1.65): too far for a limiter, so those two are suspects for the reference reading a wrong
-tone, to check before trusting their scores.
+STI RX (1.65): too far for a limiter. They were the reference's fault, and the next section says how
+it was found and corrected.
+
+### The reference checked against the redline
+
+On both cars the reference reads some stretches at order 2 (once per turn of the crank) where the
+stretches around them read order 4 (the firing tone of a four): the same tone read at half its
+order, so twice the revs, up to 12,400 rpm. The reference now takes the car's redline and refuses
+an order that would put a stretch's upper revs (its 90th percentile) above 1.25 × it; such a stretch
+takes a multiple of its order instead, the firing order first. 1.25 leaves room for the cars that do
+rev past their redline (1.19 × at most: the DS 21, whose hand-traced reference does not change).
+Without a redline the reference is exactly as before, on all 80 clips.
+
+A change to the reference changes the truth everything is scored against, so it was judged by the
+detectors with no tone maps (those are learned from the reference): on every moment where the two
+references disagree, which one do they side with?
+
+| | moments | the detectors side with the old reference | with the new one |
+|---|---|---|---|
+| scored by both, and they disagree (Sierra RS500, Subaru WRX STI RX) | 4 s | 0 | 600 |
+| scored only by the new one: stretches the old one gave up on | 101 s | | agree with 86% of it (about their usual 90%) |
+
+The first version took a multiple even where only the general ceiling (10,500 rpm) ruled an order
+out, and tried the multiples of the order read before the cylinder count's own orders. The same
+test caught both: the MG Metro 6R4 RX, which does rev past 10,500, was halved (the detectors agreed
+with 2% of it), and the Aston Martin's V8 took order 4 instead of 8 (0%). What is left below the
+usual agreement: Citroën C4 Rally (59%, the detectors late in a fast sweep), SEAT Ibiza RX (64%, the
+detectors on half the revs at its limiter, as on the DS 21), Porsche 911 SC RS (68%, 2 s).
+
+Scored on the corrected reference (the detectors themselves unchanged, the tone maps relearned):
+Ford Sierra Cosworth RS500 83% → 98%, Peugeot 206 Rally 39% → 79%, Subaru WRX STI RX 78% → 86%, and
+the 80 cars 92% with the tone maps (96% steady, 73% moving), 91% without, on 101 s more of the
+clips. Shifts: 361 of 423 clean shifts found (85%; the corrected reference finds 60 more), 8% of the
+reported ones false (was 7%), ratio off by 3.2%. Cylinder count unchanged (72 of 80).
+Still open: the 206's and the 037's stretches at order 8 (1,500 to 3,300 rpm), where the detectors
+read twice the revs 12–13% of the time. Both readings are plausible against the redline and the
+idle, so nothing says which is right; a recording with telemetry will.
 
 **For the page: yes.** Picking a car (or having it recognised) now sets the game's idle, redline and
 gear count, unless you set your own: the tach's red zone and dial, the shift lights and SimHub's

@@ -19,11 +19,11 @@ export function trustedFrames(ref, cylinders) {
 /**
  * @param {Float32Array} samples  @param {number} fs  @param {number} cylinders
  * @param {{ ref?: object, keep?: (t:number) => boolean, rpmAt?: (t:number) => number|null }} [opts]
- *   keep: which moments to learn from (default all). rpmAt: the true rpm at a moment of the sound, when
+ *   keep: which moments to learn from (default all). redline: the car's (the reference's check). rpmAt: the true rpm at a moment of the sound, when
  *   it is known (a recording with the game's telemetry): the reference is then not needed.
  * @returns {{ map: object, frames: number }} frames = spectra learned from
  */
-export function learnTones(samples, fs, cylinders, { rpmAt = null, ref = rpmAt ? null : referenceRpm(samples, fs, { cylinders }), keep = () => true } = {}) {
+export function learnTones(samples, fs, cylinders, { rpmAt = null, redline = null, ref = rpmAt ? null : referenceRpm(samples, fs, { cylinders, redline }), keep = () => true } = {}) {
   const trusted = ref ? trustedFrames(ref, cylinders) : null, learner = new ToneLearner();
   let frames = 0;
   replay(samples, fs, { cylinders, idle: 800, redline: 9000, gyro: { every: 0.05 } }, (t, r, pipe) => {

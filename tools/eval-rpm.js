@@ -35,6 +35,7 @@ const auto = opt('cylinders') === 'auto';
 const trial = opt('cfg') ? JSON.parse(opt('cfg')) : null; // settings to try, e.g. --cfg '{"tracker":{"tau":0.03}}' (writes results-rpm-some.md)
 const mix = opt('mix'); // stage sounds added to what the detectors hear, e.g. --mix speech:0,road:-6 (the reference stays the clean clip's)
 const revsGame = opt('revs') === 'game'; // --revs game: each car's idle, redline and gears from the car list, as the page sets them (default: 800 and 9,000 for all)
+const refRedline = opt('ref') !== 'no-redline'; // --ref no-redline: the reference without the check against the car's redline (to compare)
 const tonesMode = opt('tones', 'learned'), BLOCK = 4; // s: with --tones split, even blocks teach and odd ones are scored
 const profilesFile = path.join(dir, 'car-profiles.json');
 const learned = tonesMode === 'learned' && !auto && existsSync(profilesFile) ? loadProfiles(JSON.parse(readFileSync(profilesFile, 'utf8'))) : null;
@@ -60,7 +61,7 @@ function grade(v, truth, around) {
 
 const rows = [];
 for (const { car, n, file } of todo) {
-  const { fs, samples } = readWav(file), ref = referenceRpm(samples, fs, { cylinders: car.cylinders });
+  const { fs, samples } = readWav(file), ref = referenceRpm(samples, fs, { cylinders: car.cylinders, redline: refRedline ? car.redline : null });
   const heard = mix ? mixIn(samples, fs, mix, n) : samples;
   writeFileSync(file.replace(/\.wav$/i, '.rpm.csv'), referenceCsv(ref, { source: path.basename(file), fs })); // the reference itself, to look at
   // trusted stretches of the reference (see the top of this file)
@@ -138,7 +139,7 @@ const lines = [
   }),
 ];
 // a run on a few cars (--only) must not replace the table of all of them
-const outFile = path.join(dir, `results-rpm${auto ? '-auto' : ''}${splitRun ? '-split' : tonesMode === 'off' && !auto ? '-plain' : ''}${mix ? '-mix' : ''}${revsGame ? '-revs' : ''}${only || trial ? '-some' : ''}.md`);
+const outFile = path.join(dir, `results-rpm${auto ? '-auto' : ''}${splitRun ? '-split' : tonesMode === 'off' && !auto ? '-plain' : ''}${mix ? '-mix' : ''}${revsGame ? '-revs' : ''}${refRedline ? '' : '-oldref'}${only || trial ? '-some' : ''}.md`);
 writeFileSync(outFile, lines.join('\n') + '\n');
 console.log('\n' + lines.slice(4, 4 + 9 * (splitRun ? 2 : 1) * groups.length).filter(l => /all cars|^\| (combined|pitch|gyroball|\|)|^Combined/.test(l)).slice(0, splitRun ? 12 : 6).join('\n'));
 console.log(`Wrote ${path.relative(ROOT, outFile)}`);
