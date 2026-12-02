@@ -130,7 +130,8 @@ from the sound. The PC version of the game sends its own rpm and gear over UDP, 
 recorded together with the sound, that is a truth that needs no reference, for your car, your
 camera and your driving. (Record on the PC, play where you like.)
 
-1. In `Documents/My Games/DiRT Rally 2.0/hardwaresettings/hardware_settings_config.xml`, set
+1. In `Documents/My Games/DiRT Rally 2.0/hardwaresettings/hardware_settings_config.xml` (under CrossOver
+   too: it links the game's Documents to your Mac's, so it is `~/Documents/My Games/…`), with the game closed, set
    `<udp enabled="true" extradata="3" ip="127.0.0.1" port="20777" delay="1" />`. Under CrossOver the
    game shares the Mac's network: `127.0.0.1` is the Mac.
 2. Route the sound as for the page (Multi-Output Device with BlackHole, see [setup.md](setup.md)).
@@ -145,7 +146,9 @@ camera and your driving. (Record on the PC, play where you like.)
    ```
 
    It prints the sound's level, the packets per second, the game's rpm, gear and speed every second.
-   Start it before the stage's start line, drive, stop with Ctrl-C. SimHub wanting the same port:
+   Start it before the stage's start line, drive, stop with Ctrl-C. Start it from Terminal first, then
+   switch to the game: the game pauses while it is not in front. If the status line says `LOST`,
+   the Mac dropped sound on the way in (filled with silence, and left out of the scores): say so. SimHub wanting the same port:
    give SimHub another one and add `--forward 127.0.0.1:20778`. `npm run record -- --list` shows
    the audio inputs if BlackHole is not found.
 5. Score it:
@@ -185,7 +188,9 @@ stage). Leave a second or two between the pieces.
    (Upshifts, the gear ratios, and how fast the revs rise in each gear.)
 4. In a high gear, lift off and coast for 5 s. (A lift is not a shift.)
 5. Brake and go down through every gear to a stop. (Downshifts, and standing again.)
-6. Hold the revs steady for 3 s, around the middle and near the top of the range.
+6. Standing, hold the revs steady for 2 s at each thousand: 2,000, 3,000, 4,000… up to near the
+   limiter. (The game's sound is not at the game's rpm, and how far off depends on the rpm: this
+   maps it. The BMW E30's is 5% above at idle and 11% below near the limiter.)
 
 **B. A stage as you drive it**, co-driver and all, at your usual volumes. Then **the first minute of
 the same stage again with the game's speech volume at zero**: the difference between the two

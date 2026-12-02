@@ -64,15 +64,51 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
     if (e && e !== seen) { seen = e; live.push({ at: e.at, t: e.t, dir: e.dir, ratio: e.ratio }); }
   }, 256, prepare);
 
-  // the capture's delay: where the combined rpm agrees best with the telemetry
-  const ok = (v, tr) => v > 0 && tr > 0 && Math.abs(v / tr - 1) <= TOL;
-  let delay = 0, best = -1;
-  for (let L = -0.1; L <= 0.5001; L += 0.01) {
-    let n = 0;
-    for (let i = 0; i < steps.length; i += 3) if (ok(steps[i].f, truth.rpm(steps[i].at - L))) n++;
-    if (n > best) { best = n; delay = L; }
+  // sound the recorder lost and filled with silence: not scored (nor the moments around it)
+  const gaps = meta.gaps ?? [], inGap = t => gaps.some(([a, len]) => t > a - 0.2 && t < a + len + 0.4);
+  // The capture's delay: where the shape of the combined rpm best follows the telemetry's (correlation
+  // of their logs). Not where they agree within 6%: the game's sound need not be at the game's rpm
+  // (the BMW E30's is 5% above it at idle and 11% below near the limiter), and then no delay agrees.
+  let delay = 0, best = -Infinity;
+  for (let L = -1; L <= 1.0001; L += 0.01) {
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (let i = 0; i < steps.length; i += 3) {
+      const s = steps[i], tr = truth.rpm(s.at - L);
+      if (!(s.f > 0 && tr > 0) || inGap(s.t)) continue;
+      const x = Math.log(s.f), y = Math.log(tr);
+      n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+    }
+    const r = n > 50 ? (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)) : -Infinity;
+    if (r > best) { best = r; delay = L; }
   }
-  delay = Math.round(delay * 100) / 100;
+  // …then, near it, where the most moments agree once each band's own ratio of sound to game is taken
+  // off (shape alone lands late: it follows the shifts, where the detectors take a moment to recover)
+  const ratioAt = (() => {
+    const q = new Map();
+    for (const st of steps) { const tr = truth.rpm(st.at - delay); if (!(st.f > 0 && tr > 0) || inGap(st.t) || st.f / tr < 0.7 || st.f / tr > 1.4) continue; const k = Math.floor(tr / 500); if (!q.has(k)) q.set(k, []); q.get(k).push(Math.log(st.f / tr)); }
+    const med = new Map([...q].filter(([, v]) => v.length >= 15).map(([k, v]) => { v.sort((x, y) => x - y); return [k, v[v.length >> 1]]; }));
+    return tr => { const k = Math.floor(tr / 500); if (med.has(k)) return med.get(k); let bestK = null; for (const j of med.keys()) if (bestK === null || Math.abs(j - k) < Math.abs(bestK - k)) bestK = j; return bestK === null ? 0 : med.get(bestK); };
+  })();
+  let fine = delay, most = -1;
+  for (let L = delay - 0.25; L <= delay + 0.2501; L += 0.01) {
+    let n = 0;
+    for (let i = 0; i < steps.length; i += 2) { const st = steps[i], tr = truth.rpm(st.at - L); if (st.f > 0 && tr > 0 && !inGap(st.t) && Math.abs(Math.log(st.f / tr) - ratioAt(tr)) <= 0.04) n++; }
+    if (n > most) { most = n; fine = L; }
+  }
+  delay = Math.round(fine * 100) / 100;
+
+  // The game's sound against the game's rpm: the combined rpm ÷ the telemetry's, where the revs hold
+  // steady, by band of the game's rpm (readings off by more than a third are octave slips, left out).
+  const steadyAt = t => { const c = truth.rpm(t), a = truth.rpm(t - 0.15), b = truth.rpm(t + 0.15); return c > 0 && a > 0 && b > 0 && Math.abs(a / c - 1) <= 0.03 && Math.abs(b / c - 1) <= 0.03 ? c : null; };
+  const bands = [];
+  for (let lo = 500; lo < 16000; lo += 500) bands.push({ lo, hi: lo + 500, q: [] });
+  for (const s of steps) {
+    const tr = steadyAt(s.at - delay);
+    if (!tr || !(s.f > 0) || inGap(s.t)) continue;
+    const q = s.f / tr;
+    if (q > 0.7 && q < 1.4) bands.find(b => tr >= b.lo && tr < b.hi)?.q.push(q);
+  }
+  const curve = bands.filter(b => b.q.length >= 15).map(b => { const q = b.q.sort((x, y) => x - y); return { lo: b.lo, hi: b.hi, n: q.length, ratio: q[q.length >> 1], q1: q[q.length >> 2], q3: q[(3 * q.length) >> 2] }; });
 
   const grade = (v, tr) => { if (!(v > 0)) return 'none'; const q = v / tr; return Math.abs(q - 1) <= TOL ? 'right' : Math.abs(q - 0.5) <= 0.04 ? 'half' : Math.abs(q - 2) <= 0.12 ? 'double' : 'other'; };
   const tally = () => ({ n: 0, right: 0, half: 0, double: 0, other: 0, none: 0 });
@@ -81,6 +117,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
   let stoodLive = null;
   for (const s of steps) {
     if (s.stood && stoodLive === null) stoodLive = s.t;
+    if (inGap(s.t)) continue;
     const tr = truth.rpm(s.at - delay);
     if (tr > 0) {
       const a = truth.rpm(s.at - delay - 0.05), b = truth.rpm(s.at - delay + 0.05), moving = a > 0 && b > 0 && Math.abs(Math.log(b / a)) / 0.1 > 0.75;
@@ -115,7 +152,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
   }
   const idleRows = rows.filter(r => r.speed < 0.5 && r.rpm > 0 && r.throttle < 0.05).map(r => r.rpm).sort((x, y) => x - y);
   return {
-    seconds: samples.length / fs, packets: rows.length, delay, rpm, gear,
+    seconds: samples.length / fs, packets: rows.length, delay, curve, lost: meta.lostSeconds ?? 0, rpm, gear,
     shifts: { real: real.length, found, live: live.length, false: falseOnes.length, delay: delays.length ? delays[delays.length >> 1] : null },
     standing: { game: stoodTrue, seen: stoodLive },
     idleHeard: idleRows.length ? idleRows[idleRows.length >> 1] : null,
@@ -130,13 +167,15 @@ export function reportLines(name, meta, s) {
   const r = s.rpm, row = (label, t) => `| ${label} | ${pct(t.right, t.n)} | ${pct(t.half, t.n)} | ${pct(t.double, t.n)} | ${pct(t.other, t.n)} | ${pct(t.none, t.n)} |`;
   return [
     `# ${meta.car ?? name}${meta.camera ? `, camera "${meta.camera}"` : ''}: the detectors against the game's telemetry`, '',
-    `${name}: ${s.seconds.toFixed(0)} s of sound, ${s.packets} packets. Cylinders: ${s.cylinders.set ?? `auto-detected (${s.cylinders.locked ?? 'no count found'})`}. The sound is ${Math.round(s.delay * 1000)} ms behind the telemetry in this recording (measured, and taken off below).`, '',
+    `${name}: ${s.seconds.toFixed(0)} s of sound${s.lost ? ` (${s.lost.toFixed(1)} s of it lost by the recorder and left out)` : ''}, ${s.packets} packets. Cylinders: ${s.cylinders.set ?? `auto-detected (${s.cylinders.locked ?? 'no count found'})`}. The sound is ${Math.round(s.delay * 1000)} ms behind the telemetry in this recording (measured, and taken off below).`, '',
     '| rpm, share of the time the engine runs | right (within 6%) | on half | on double | wrong otherwise | no reading |', '|---|---|---|---|---|---|',
     row('**combined**', r.combined), row('combined, revs steady', r.steady), row('combined, revs moving fast', r.moving), row('pitch-detection', r.pitch), row('gyroball', r.gyroball), '',
     `**Gear** right ${pct(s.gear.right, s.gear.n)} of the time the car moves in a forward gear` + (s.gear.sureN ? ` (${pct(s.gear.sureRight, s.gear.sureN)} once it is shown as sure).` : ' (it was never shown as sure).'),
     `**Shifts**: ${s.shifts.found} of ${s.shifts.real} found; ${s.shifts.false} of the ${s.shifts.live} reported are false` + (s.shifts.delay !== null ? `; reported a median ${Math.round(s.shifts.delay * 1000)} ms after the shift.` : '.'),
     `**Standing**: ${s.standing.game === null ? 'the car never stood for a second in this recording' : `the car first stood for a second at ${s.standing.game.toFixed(1)} s`}; ${s.standing.seen === null ? 'it was never seen standing from the sound' : `seen from the sound at ${s.standing.seen.toFixed(1)} s`}.` +
-      (s.idleHeard ? ` It idles at ${Math.round(s.idleHeard)} rpm.` : ''),
+      (s.idleHeard ? ` It idles at ${Math.round(s.idleHeard)} rpm.` : ''),,
+    '', s.curve.length ? '**The game\'s sound against the game\'s rpm** (combined rpm ÷ the telemetry\'s, where the revs hold steady): a car whose sound is not at its rpm reads that much off on the tach until its curve is learned.' : '**The game\'s sound against the game\'s rpm**: no steady stretch long enough to tell.',
+    ...(s.curve.length ? ['', '| game rpm | sound ÷ game (median) | middle half | moments |', '|---|---|---|---|', ...s.curve.map(c => `| ${c.lo}–${c.hi} | ${c.ratio.toFixed(3)} | ${c.q1.toFixed(3)}–${c.q3.toFixed(3)} | ${c.n} |`)] : [])
   ];
 }
 

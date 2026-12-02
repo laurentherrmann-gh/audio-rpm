@@ -84,6 +84,26 @@ test('npm run record: sound from a command and packets from a socket end up in o
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('npm run record: sound that goes missing on the way in is filled with silence, so its timeline stays the clock\'s', async () => {
+  // a stand-in for ffmpeg under load: it delivers 90% of the sound (the first real recording lost a tenth)
+  const dir = mkdtempSync(path.join(tmpdir(), 'audio-rpm-gap-'));
+  const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  const lossy = `node -e "let n=0,k=0;setInterval(()=>{k++;const m=k%10===0?0:480;const b=Buffer.alloc(m*4);for(let i=0;i<m;i++,n++)b.writeFloatLE(0.2*Math.sin(2*Math.PI*200*n/48000),i*4);if(m)process.stdout.write(b)},10)"`;
+  const rec = spawn('node', ['tools/record.js', '--car', 'Ford Fiesta R5', '--camera', 'Bonnet', '--port', String(port), '--out', dir, '--seconds', '4', '--audio-cmd', lossy], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  rec.stdout.on('data', d => { out += d; });
+  rec.stderr.on('data', d => { out += d; });
+  const t0 = Date.now(), code = await new Promise(res => rec.on('exit', res)), wallSeconds = (Date.now() - t0) / 1000;
+  try {
+    assert.equal(code, 0, out);
+    const base = path.resolve(ROOT, out.match(/Wrote (\S+)\.wav/)[1]), { fs, samples } = readWav(base + '.wav'), meta = JSON.parse(readFileSync(base + '.json', 'utf8'));
+    assert.ok(Math.abs(samples.length / fs - 4) < 0.3, `4 s of timeline (${(samples.length / fs).toFixed(2)} s), not 3.6`);
+    assert.ok(meta.lostSeconds > 0.2 && meta.lostSeconds < 0.6 && meta.gaps.length > 0, `lost ${meta.lostSeconds} s in ${meta.gaps.length} gaps`);
+    assert.ok(/lost on the way in/.test(out), 'and it says so');
+    assert.ok(wallSeconds < 8);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('npm run learn-cars: a recording with telemetry becomes the car\'s profile for that camera, with the game\'s rev limits', () => {
   // a quiet recording (the input's volume turned down) of the simulated stage, the sound 40 ms behind the packets
   const dir = mkdtempSync(path.join(tmpdir(), 'audio-rpm-learn-')), rec = path.join(dir, 'recordings'), fs = 48000, late = 0.04;

@@ -79,7 +79,7 @@ else {
       : ' ffmpeg lists none: this needs a Mac (or --audio-cmd), and the terminal needs the permission to use the microphone (System Settings → Privacy & Security → Microphone).'));
     process.exit(1);
   }
-  audio = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-f', 'avfoundation', '-i', `:${dev.index}`, '-ac', '1', '-ar', String(FS), '-f', 'f32le', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  audio = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-f', 'avfoundation', '-thread_queue_size', '4096', '-i', `:${dev.index}`, '-ac', '1', '-ar', String(FS), '-f', 'f32le', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
 const outDir = path.resolve(ROOT, opt('out', 'recordings'));
@@ -91,6 +91,13 @@ writeSync(wav, floatWavHeader(FS, 0));
 const t0 = performance.now(), wall = () => (performance.now() - t0) / 1000;
 const clock = new ClockMap(FS), packets = [];
 let silentFor = 0;
+// Sound lost on the way in. With the game running, ffmpeg's input queue overflowed and dropped a
+// tenth of the sound without a word (first recording: 98.8 s of sound in 109 s), which shortened the
+// sound's timeline against the packets'. The queue is larger now; and should sound still go missing,
+// its place is filled with silence, so that the sound's timeline stays the clock's. Where and how
+// much is in the .json (`gaps`), and the status line says so.
+let soundStart = null, firstSound = null, lostSamples = 0;
+const gaps = [];
 let samples = 0, rest = Buffer.alloc(0), sumSq = 0, sumN = 0, lastSound = null, last = null, perSecond = 0, bad = 0, stopping = false;
 
 const LIMIT = Number(opt('seconds', 0));
@@ -99,10 +106,23 @@ audio.stdout.on('data', chunk => {
   const b = rest.length ? Buffer.concat([rest, chunk]) : chunk, n = Math.floor(b.length / 4);
   rest = b.subarray(n * 4);
   if (!n) return;
+  const w = wall();
+  firstSound ??= w;
+  // when the sound started, by the least delayed chunk of its first two seconds
+  if (w - firstSound < 2) soundStart = Math.min(soundStart ?? Infinity, w - (samples + n) / FS);
+  else {
+    const missing = (w - soundStart) * FS - (samples + n);
+    if (missing > 0.15 * FS) { // more than chunks are ever late by
+      const fill = Math.round(missing - 0.05 * FS);
+      gaps.push([Number((samples / FS).toFixed(3)), Number((fill / FS).toFixed(3))]);
+      for (let left = fill; left > 0; left -= 48000) writeSync(wav, Buffer.alloc(4 * Math.min(left, 48000)));
+      samples += fill; lostSamples += fill;
+    }
+  }
   writeSync(wav, b, 0, n * 4);
   for (let i = 0; i < n; i++) { const v = b.readFloatLE(i * 4); sumSq += v * v; }
   sumN += n; samples += n;
-  lastSound = wall();
+  lastSound = w;
   clock.add(lastSound, samples);
   if (LIMIT > 0 && samples >= LIMIT * FS) stop(0);
 });
@@ -128,7 +148,8 @@ const status = setInterval(() => {
   const sound = !samples ? 'no sound yet' : t - lastSound > 2 ? 'sound STOPPED' : db < -100 ? 'sound: silence' : `sound ${db.toFixed(0)} dB`;
   const tele = !last ? `no packet yet on udp/${PORT} (is the game on a stage, with udp enabled in hardware_settings_config.xml?)`
     : `${perSecond} packets/s · ${last.rpm.toFixed(0).padStart(5)} rpm · gear ${last.gear >= 1 && last.gear < 10 ? last.gear.toFixed(0) : last.gear === 0 ? 'N' : 'R'} · ${(last.speed * 3.6).toFixed(0).padStart(3)} km/h`;
-  console.log(`${String(Math.floor(t)).padStart(4)} s · ${sound} · ${tele}`);
+  const lost = lostSamples ? ` · LOST ${(lostSamples / FS).toFixed(1)} s of sound (filled with silence)` : '';
+  console.log(`${String(Math.floor(t)).padStart(4)} s · ${sound} · ${tele}${lost}`);
   // Silence has two causes that look the same from here: nothing is playing (or the Mac's output is not
   // the Multi-Output Device), or macOS has not let this terminal use the microphone, in which case it
   // hands over silence without a word. Say so once.
@@ -157,10 +178,12 @@ function stop(code) {
     car: known?.car ?? carName, carKey: slug(known?.car ?? carName), camera, cylinders: known?.cylinders ?? null,
     started: started.toISOString(), fs: FS, seconds: Number(seconds.toFixed(2)), packets: rows.length,
     idleRpm: lastP ? Math.round(lastP.idleRpm) : null, maxRpm: lastP ? Math.round(lastP.maxRpm) : null, maxGears: lastP ? Math.round(lastP.maxGears) : null,
+    lostSeconds: Number((lostSamples / FS).toFixed(2)), gaps,
     port: PORT, clock: clock.pts.map(p => [Number(p.w.toFixed(3)), Number(p.start.toFixed(5))]),
   }, null, 1) + '\n');
   const rel = path.relative(ROOT, base);
   console.log(`\n${seconds.toFixed(0)} s of sound, ${rows.length} packets${bad ? ` (${bad} not understood)` : ''}.`);
+  if (lostSamples) console.log(`${(lostSamples / FS).toFixed(1)} s of sound were lost on the way in (${gaps.length} gaps, filled with silence): the Mac may be too busy. Say so to Claude.`);
   if (!rows.length) console.log('No telemetry was recorded: the sound alone cannot be scored. Check the udp line of hardware_settings_config.xml and that nothing else holds the port.');
   console.log(`Wrote ${rel}.wav, .telemetry.csv, .telemetry.bin and .json` + (rows.length && existsSync(base + '.wav') ? `\nNow: npm run eval-recording -- ${rel}.wav` : ''));
   setTimeout(() => process.exit(code), 100);

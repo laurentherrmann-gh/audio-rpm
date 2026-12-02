@@ -570,6 +570,26 @@ tell 1st from the higher gears; whether it can do more needs the true gear besid
 the clips do not have and a recording with telemetry does (`npm run record`). Not built either,
 until there is one.
 
+## The first recording with telemetry: BMW E30, chase camera
+
+The game run on the Mac (CrossOver), `npm run record`, 99 s. Two things came out of it before any
+score could be trusted:
+
+- **The recorder lost a tenth of the sound.** While the game ran, sound arrived at 0.90 × real time
+  (at 1.00 × while it was paused): ffmpeg's input queue overflowed under the load and dropped sound
+  without a word. The sound's timeline was then shorter than the packets'. The queue is larger now,
+  sound still missing is filled with silence where it went missing (so the timeline stays the
+  clock's), the status line and the `.json` say how much, and `eval-recording` leaves it out.
+- **The game's sound is not at the game's rpm.** Where the revs hold steady, the combined rpm ÷ the
+  telemetry's is 1.05 at idle (1,150 against 1,100) and 0.89–0.90 from 6,500 rpm to the limiter, each
+  within about ±1%. Not a constant factor, so not a sample-rate fault: the game's engine sound covers
+  a narrower range of pitch than the rpm it reports. Every score so far is against the sound itself
+  (the reference is made from it), so nothing could show this. For the tach and SimHub, which should
+  show the game's rpm, each car will need its curve from sound to game rpm, learned from recordings;
+  this recording has no steady revs between 1,300 and 6,500 to draw it with. `eval-recording` now
+  prints the curve, and finds the sound's delay from the shape of the two rpm curves (the 6% agreement
+  it used before fails when the sound is 11% off).
+
 ## The game's own limits
 
 The game sends each car's idle rpm, max rpm and number of gears in its telemetry. Two community
