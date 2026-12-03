@@ -22,13 +22,13 @@
 // log of the run in recordings/drive-all-<time>.json.
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { sleep, tierA } from './lib/drive.js';
+import { sleep, tierA, pull } from './lib/drive.js';
 import { Menus, matchCar } from './lib/menus.js';
 import { slug } from './lib/recording.js';
 import { ROOT, CAMERA_DIR, cameraRefs, findCameraCycle, listenGame, saveCameraRefs, startRecorder } from './lib/rig.js';
 
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-const port = Number(opt('port', 20777)), cameras = opt('cameras', 'chase-far,cockpit').split(',').map(s => s.trim());
+const port = Number(opt('port', 20777)), cameras = opt('cameras', argv.includes('--pull') ? 'chase-far' : 'chase-far,cockpit').split(',').map(s => s.trim());
 const need = f => { if (!existsSync(path.join(ROOT, f))) { console.error(`No ${f}: see the top of tools/drive-all.js.`); process.exit(1); } return JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')); };
 const bind = need('recordings/keys.json'), inGame = need('recordings/cars-in-game.json').cars, list = need('samples/dr2-cars.json').cars;
 const names = list.map(c => c.car), cycle = bind.cameras ?? [];
@@ -43,7 +43,7 @@ if (argv.includes('--all') && !argv.includes('--redo')) {
   // the cars whose every camera asked has a finished Tier A recording
   const recDir = path.join(ROOT, 'recordings'), have = new Set();
   for (const f of readdirSync(recDir).filter(f => f.endsWith('.drive.json'))) {
-    try { const d = JSON.parse(readFileSync(path.join(recDir, f), 'utf8')); if (d.program === 'tier-a' && !d.error && d.steps?.length) have.add(`${d.car}|${d.camera}`); } catch { /* not one */ }
+    try { const d = JSON.parse(readFileSync(path.join(recDir, f), 'utf8')); if (d.program === (argv.includes('--pull') ? 'pull' : 'tier-a') && !d.error && d.steps?.length) have.add(`${d.car}|${d.camera}`); } catch { /* not one */ }
   }
   const skip = todo.filter(c => cameras.every(cam => have.has(`${c.car}|${cam}`)));
   if (skip.length) console.log(`Already recorded, skipped: ${skip.map(c => c.car).join(', ')}.`);
@@ -53,6 +53,9 @@ const budget = Number(opt('minutes', Infinity)) * 60000;
 // --long: Tier B (holds every 250 rpm, 3 s, sweeps of 20 s; about 2 minutes a camera), recorded as
 // program 'tier-b' beside the car's Tier A (which check-recordings, --all and eval-recordings use)
 const long = argv.includes('--long');
+// --pull: the pull through the gears (lib/drive.js pull: gear ratios, the sound under load), program
+// 'pull', on the first camera only (the car ends some way off), instead of Tier A
+const pulling = argv.includes('--pull');
 
 const shotFile = path.join(CAMERA_DIR, 'now.jpg'), t0 = Date.now(), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const logFile = path.join(ROOT, 'recordings', `drive-all-${stamp}.json`), done = [];
@@ -135,15 +138,16 @@ try {
         say(`${camera}: recording`);
         const rec = await startRecorder({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
         let steps = [], stepError = null;
-        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), long, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
+        try { steps = pulling ? await pull({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, gears: Math.round(tele.latest.maxGears), guard, log: s => console.log('        ' + s) }) : await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), long, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
         keys.releaseAll();
         const base = await rec.stop();
         if (base) {
-          writeFileSync(base + '.drive.json', JSON.stringify({ car: car.car, camera, program: long ? 'tier-b' : 'tier-a', error: stepError, bindings: bind, steps }, null, 1) + '\n');
+          writeFileSync(base + '.drive.json', JSON.stringify({ car: car.car, camera, program: pulling ? 'pull' : long ? 'tier-b' : 'tier-a', error: stepError, bindings: bind, steps }, null, 1) + '\n');
           copyFileSync(shotFile, base + '.camera.jpg');
           entry.recordings.push(path.relative(ROOT, base) + '.wav');
         }
         if (stepError) throw new Error(stepError);
+        if (pulling) break; // the car is no longer where it started
       }
       await menus.quitToMain();
       say(`${car.car}: done`);

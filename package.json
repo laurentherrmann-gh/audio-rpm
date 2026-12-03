@@ -32,6 +32,7 @@
     "eval-recordings": "node tools/eval-recordings.js",
     "tune": "node tools/tune.js",
     "game-values": "node tools/game-values.js",
+    "gear-ratios": "node tools/gear-ratios.js",
     "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {

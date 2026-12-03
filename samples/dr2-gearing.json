@@ -1,0 +1,18 @@
+{
+ "cars": {
+  "BMW E30 M3 Evo Rally": {
+   "driven": "rear",
+   "ratios": [
+    153.159,
+    111.241,
+    83.813,
+    65.507,
+    53.112,
+    44.671
+   ],
+   "slip": 0.188,
+   "source": "bmw-e30-m3-evo-rally--chase-far--20261203-223802.wav"
+  }
+ },
+ "about": "npm run gear-ratios: per car, the engine rpm per km/h of the driven wheels in each gear (from its pull)"
+}

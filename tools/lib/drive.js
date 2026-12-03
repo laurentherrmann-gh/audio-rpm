@@ -241,3 +241,70 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
   if (endSignal && bind.brake) await run('end signal', async () => { for (let i = 0; i < 5; i++) { keys.tap(bind.brake.key, 300); await sleep(S(600)); } });
   return steps;
 }
+
+/**
+ * Pull (docs/automation.md): from standing, through every gear on full throttle, straight ahead, for
+ * the gear ratios (rpm ÷ the driven wheels' speed, read afterwards from the recording's raw packets) and
+ * the sound of the engine under load. Short shifts (at `upAt` × the redline, or after `inGear` s in a
+ * gear: the top gear comes at a modest speed, within DirtFish's open ground), then a coast and the brake
+ * to a stop, and neutral. Stops at once (brake, neutral) if the speed falls suddenly: the car hit
+ * something.
+ * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
+ */
+export async function pull({ keys, tele, bind, redline, gears, log = () => {}, guard = async () => {}, upAt = 0.6, inGear = 1.2, scale = 1 }) {
+  const throttle = bind.throttle.key, steps = [], S = s => s * scale;
+  const run = async (step, fn) => {
+    await guard();
+    if (!tele.live()) throw new Error('the game is not sending, or is paused');
+    const from = tele.latest.time, r = (await fn()) ?? {};
+    steps.push({ step, from, to: tele.latest.time, ...r });
+    return r;
+  };
+  const stop = async () => {
+    keys.up(throttle);
+    keys.down(bind.brake.key);
+    for (let t = 0; t < S(10000) && tele.latest.speed > 0.5; t += 50) await sleep(50);
+    keys.up(bind.brake.key);
+    await toNeutral({ keys, tele, gearDown: bind.gearDown.key, tries: gears + 2 });
+  };
+  if (!(await toNeutral({ keys, tele, gearDown: bind.gearDown.key }))) throw new Error(`could not reach neutral (gear ${tele.latest.gear})`);
+  await run('idle', () => sleep(S(1000)));
+  for (let i = 0; i < 3 && tele.latest.gear !== 1; i++) { keys.tap(bind.gearUp.key, 90); await sleep(400); }
+  if (tele.latest.gear !== 1) throw new Error(`could not select 1st (gear ${tele.latest.gear})`);
+  keys.down(throttle);
+  let top = 0, hit = null;
+  try {
+    for (let g = 1; g <= gears && !hit; g++) {
+      const r = await run(`gear ${g}`, async () => {
+        const t0 = performance.now(), peak = [];
+        for (;;) {
+          await sleep(25);
+          const p = tele.latest, s = (performance.now() - t0) / 1000;
+          top = Math.max(top, p.speed);
+          peak.push([s, p.speed]);
+          while (peak.length && s - peak[0][0] > 0.5) peak.shift();
+          // a sudden fall in speed on full throttle: something is in the way
+          if (p.speed > 3 && p.speed < 0.7 * Math.max(...peak.map(x => x[1]))) { hit = `the speed fell from ${Math.max(...peak.map(x => x[1])).toFixed(1)} to ${p.speed.toFixed(1)} m/s in gear ${g}`; break; }
+          if ((p.rpm >= upAt * redline && s >= S(0.4)) || s >= S(g === 1 ? 2 * inGear : inGear)) break;
+        }
+        return { speed: tele.latest.speed, rpm: tele.latest.rpm };
+      });
+      log(`gear ${g}: ${Math.round(r.rpm)} rpm, ${(3.6 * r.speed).toFixed(0)} km/h`);
+      if (g < gears && !hit) {
+        keys.tap(bind.gearUp.key, 90);
+        for (let t = 0; t < 600 && tele.latest.gear !== g + 1; t += 25) await sleep(25);
+      }
+    }
+    if (!hit) {
+      // off the throttle in top gear: the engine braking, then the brake
+      keys.up(throttle);
+      await run('coast', () => sleep(S(1500)));
+    }
+  } finally {
+    await run('stop', stop);
+  }
+  await run('idle', () => sleep(S(1000)));
+  if (hit) throw new Error(hit);
+  log(`top ${(3.6 * top).toFixed(0)} km/h`);
+  return steps;
+}

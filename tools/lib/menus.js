@@ -169,7 +169,9 @@ export class Menus {
       const v = await this.vehicle();
       if (!v.at || !v.of) throw new Error(`vehicle select, but no place read (read: ${v.name})`);
       if (v.at === at) {
-        const m = matchCar(v.name, names);
+        let m = matchCar(v.name, names);
+        // the name comes in letter by letter: "BMW" alone matched the M1 Procar, not the E30 (read again)
+        for (let k = 0; k < 4 && m.car !== target; k++) { await sleep(400); const again = await this.vehicle(); if (again.at === at) { v.name = again.name; m = matchCar(v.name, names); } }
         if (m.car !== target) throw new Error(`at ${at} the screen shows ${v.name} (${m.car}), not ${target}: the game's list changed? (npm run probe -- catalogue)`);
         this.log(`vehicle select: ${v.name} (${at} / ${v.of})`);
         return;

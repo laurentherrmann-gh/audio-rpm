@@ -206,7 +206,20 @@ its main menu (Freeplay tab), every car with the manual gearbox. Per car, about 
 `--long` records Tier B instead (program `tier-b`, beside the car's Tier A, which check-recordings,
 `--all` and eval-recordings use): a hold every 250 rpm from just above idle, 3 s each, and sweeps of
 20 s, about 2 minutes a camera; done for the Impreza 1995, Camaro GT4.R and Stratos (it did not help
-them: docs/measurements.md). `--lead S` and `--pulse MS` change how the revs are held (tried on the
+them: docs/measurements.md). `--pull` drives instead (program `pull`, one camera, chase-far): from standing, full throttle straight
+ahead across DirtFish's open ground, a shift up at 60% of the redline or after 1.2 s, through every
+gear, then a coast, the brake to a stop and neutral; it stops at once if the speed falls suddenly
+(something in the way). About a minute a car. `npm run gear-ratios` reads each pull's raw packets into
+`samples/dr2-gearing.json`: per gear, the rpm per km/h of the driven wheels (the packet's wheel
+speeds, fields 25-28: rear left, rear right, front left, front right), the driven wheels being those
+that turn faster on the throttle. BMW E30 (rear): 153, 111, 84, 65.5, 53, 44.7 rpm per km/h (6th: 199
+km/h at the limiter); its rear wheels turned 19% faster than the car at full throttle on the gravel,
+so rpm ÷ ratio, the wheels' speed, reads above the car's while it pulls. On that pull the rpm was
+right 79% of the steady moments, but shift detection found 4 of its 10 gear changes and the gear was
+right 3% of the time (a shift every second is not how anyone drives; speed from the sound needs the
+gear, so it must be measured on real driving).
+
+`--lead S` and `--pulse MS` change how the revs are held (tried on the
 Speedcar Xtrem, both worse).
 
 Screen readings: 0.5 s (screenshot 0.2 as PNG, OCR 0.3). JPEG is quicker but the OCR misses the menus'
