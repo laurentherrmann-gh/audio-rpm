@@ -7,7 +7,7 @@ rpm: 1.046× at idle, about 0.89× from 6,500 rpm to the limiter on the BMW E30,
 ## The plan
 
 1. **Probes** (now): can the Mac drive the game? `npm run probe -- keys | text | revs`.
-2. **Tier A, standing**: in DirtFish Test Drive (free roam, no leaderboard), in neutral, no steering:
+2. **Tier A, standing**: in Free Roam at DirtFish (Freeplay → Free Roam, "Explore DirtFish"; no timer, no leaderboard), in neutral, no steering:
    idle, holds at every thousand rpm with a pulsed throttle key, slow sweeps, blips, the limiter.
    This alone gives the curve, the idle and the limiter for every car and camera.
 3. **Tier B, moving**: following a route driven once by the user (positions from the telemetry),
@@ -30,7 +30,7 @@ rpm: 1.046× at idle, about 0.89× from 6,500 rpm to the limiter on the BMW E30,
 
 ## Running the probes
 
-Game running, a car standing in Test Drive (BMW E30), telemetry on (udp line in the game's
+Game running, a car standing in Free Roam (DirtFish) (BMW E30), telemetry on (udp line in the game's
 `hardware_settings_config.xml`, port 20777). In Terminal (not over SSH: the permissions are the
 Terminal app's):
 

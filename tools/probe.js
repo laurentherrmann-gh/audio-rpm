@@ -53,7 +53,7 @@ async function openKeys() {
 
 if (what === 'keys') {
   const tele = await telemetry(), keys = await openKeys();
-  console.log('Put a car on a stage or in Test Drive, standing still. The probe presses keys and watches the telemetry; the car will rev, steer and change gear.');
+  console.log('Put a car on a stage or in Free Roam (DirtFish), standing still. The probe presses keys and watches the telemetry; the car will rev, steer and change gear.');
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry: is the game in front, out of the pause menu, with the udp line set?'); keys.close(); tele.close(); process.exit(1); }
@@ -77,7 +77,7 @@ if (what === 'keys') {
   const b = JSON.parse(readFileSync(BINDINGS, 'utf8'));
   if (!b.throttle || !b.gearDown) { console.error('The throttle or gear-down key was not found by the keys probe.'); process.exit(1); }
   const tele = await telemetry(), keys = await openKeys();
-  console.log('Put the car in Test Drive (or at a stage start), standing still. It will shift to neutral and rev.');
+  console.log('Put the car in Free Roam (DirtFish) (or at a stage start), standing still. It will shift to neutral and rev.');
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry.'); keys.close(); tele.close(); process.exit(1); }

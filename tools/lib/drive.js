@@ -70,7 +70,7 @@ export class Telemetry {
  */
 export async function findBinding({ keys, tele, kind, candidates, hold = 700, settle = 700, log = () => {} }) {
   for (const key of candidates) {
-    if (!tele.live()) throw new Error('the game is not sending, or is paused: it must be in front, on a stage or in Test Drive');
+    if (!tele.live()) throw new Error('the game is not sending, or is paused: it must be in front, on a stage or in Free Roam (DirtFish)');
     if (kind === 'gearUp' || kind === 'gearDown') {
       const before = tele.latest.gear;
       keys.tap(key, 90);
