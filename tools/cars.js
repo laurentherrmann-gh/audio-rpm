@@ -78,6 +78,10 @@ function carOfRecording(file) {
     car.delay = score.delay;
     // the sound against the game's rpm, by band (measured without any curve: replay gets no profiles)
     car.curve = score.curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
+    // measured again once the recording's tone map is learned, with it, as the page reads the car
+    // (picked or recognised); without it a V6 like the Metro 6R4's gave 2 bands instead of 11
+    car.curveWith = tones => scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders }, prepare: pipe => { pipe.tones = { [key]: [tones] }; } })
+      .curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     car.rpmAt = t => { // the telemetry's rpm at a moment of the sound, where the revs do not move too fast for a spectrum
       const u = t - score.delay;
       let lo = 0, hi = rows.length - 1;
@@ -114,6 +118,7 @@ function learnCommand() {
     }
     const tones = tonesOf(car);
     if (tones) mapped++;
+    if (tones && car.curveWith) car.curve = car.curveWith(tones);
     addPart(p, car, path.basename(car.file), frames, tones, car.recording ? { camera: car.camera, truth: car.rpmAt ? 'telemetry' : 'reference', ...(car.curve?.length ? { curve: car.curve } : null) } : null);
     if (car.recording && !files.length) console.log(`\r  ${car.car}, camera "${car.camera}": learned from ${path.basename(car.file)}${tones ? ` (tone map from the game's rpm, the sound ${Math.round((car.delay ?? 0) * 1000)} ms behind it)` : ''}${car.curve?.length ? ` · sound ÷ rpm ${car.curve[0].ratio.toFixed(3)} at ${car.curve[0].lo}, ${car.curve.at(-1).ratio.toFixed(3)} at ${car.curve.at(-1).lo} (${car.curve.length} bands)` : ''}${car.revs ? ` · idle ${car.revs.idle}, redline ${car.revs.redline}, ${car.revs.gears ?? '?'} gears` : ''}${car.n ? '' : ' · not in the car list: the page cannot pick it'}`);
     learned++;

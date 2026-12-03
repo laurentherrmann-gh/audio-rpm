@@ -6,6 +6,9 @@ export const CYLINDERS = [4, 5, 6, 8, 10, 12];
 // Every car in DiRT Rally 2.0 has one of these: mostly 4, the Audi quattro S1 E2 5, the Metro 6R4,
 // Stratos, 911s, M1/M2 and 240Z 6, the Rally GT V8s (Vantage, Camaro, Mustang) 8.
 export const RALLY_CYLINDERS = [4, 5, 6, 8];
+// A car's count in the car list is its sound's: these, and 3 (the Ford Fiesta R2, a four whose sound
+// fires as a three). Auto-detection does not try 3 (it would be told from a 6 only by a hair).
+export const CAR_CYLINDERS = [3, ...CYLINDERS];
 
 // Strong tones: the firing frequency and its harmonics, as [multiple of the firing frequency, amplitude].
 const FIRING = [[1, 1], [2, 0.6], [3, 0.4], [4, 0.25], [5, 0.15], [6, 0.08]];

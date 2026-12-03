@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { slug, fileFor, recordingName, carNumberIn } from '../public/cars.js';
-import { CYLINDERS } from '../public/engine-model.js';
+import { CAR_CYLINDERS } from '../public/engine-model.js';
 
 const { cars } = JSON.parse(readFileSync(new URL('../samples/dr2-cars.json', import.meta.url), 'utf8'));
 
 test('car list: every car has its own key, and a cylinder count the detectors handle (or none)', () => {
   const keys = cars.map(c => slug(c.car));
   assert.equal(new Set(keys).size, cars.length);
-  for (const c of cars) assert.ok(c.cylinders === null || CYLINDERS.includes(c.cylinders), c.car);
+  for (const c of cars) assert.ok(c.cylinders === null || CAR_CYLINDERS.includes(c.cylinders), c.car);
 });
 
 test('car names: accents and punctuation leave file-safe names', () => {

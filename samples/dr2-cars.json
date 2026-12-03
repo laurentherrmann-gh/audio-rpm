@@ -330,8 +330,8 @@
    "start": 1280,
    "end": 1320,
    "car": "Ford Fiesta R2",
-   "cylinders": null,
-   "layout": "3 or 4 (game model unknown)",
+   "cylinders": 3,
+   "layout": "inline 4, but the game's sound fires as a three (counted as a four it reads a steady 3/4 of the game's rpm; as a three, 83-89% right): cylinders is the sound's count",
    "idle": 1500,
    "redline": 7800,
    "gears": 5

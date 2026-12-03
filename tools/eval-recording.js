@@ -7,7 +7,7 @@
 // The sound reaches the recorder later than the packets by a constant the recorder cannot know
 // (buffers on the way); it is measured first, as the delay at which the combined rpm agrees best
 // with the telemetry, and everything is then scored at that delay.
-// Writes <recording>.report.md.   --cylinders auto   detect the count instead of using the car's
+// Writes <recording>.report.md.   --cylinders auto|N detect the count, or take N, instead of the car's
 //                                 --cfg '{json}'     pipeline settings to try
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -188,7 +188,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!existsSync(base + '.wav')) { console.error(`${base}.wav: not found`); process.exit(1); }
   const { fs, samples } = readWav(base + '.wav'), { meta, rows } = readTelemetry(base);
   if (rows.length < 10) { console.error('This recording has no telemetry to score against.'); process.exit(1); }
+  // the car list's cylinder count, as the page takes it when the car is picked (the recording keeps
+  // the count of its day: the list may have learned one since, like the Fiesta R2's sound, a three)
+  try {
+    const listed = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2-cars.json'), 'utf8')).cars.find(c => c.car === meta.car);
+    if (listed?.cylinders) meta.cylinders = listed.cylinders;
+  } catch { /* no list */ }
   if (opt('cylinders') === 'auto') meta.cylinders = null;
+  else if (Number(opt('cylinders')) > 0) meta.cylinders = Number(opt('cylinders')); // to try a count the car list does not have
   // the car's tone maps, if it was learned (npm run learn-cars)
   // and its sound → rpm curve (detectors/curve.js), from its other recordings
   // (neither from this very recording: that would be scoring it on what it taught)

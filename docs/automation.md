@@ -229,6 +229,26 @@ S1 E2 86/52, R5 Turbo 77/73, Kadett 67/71, A110 58/61, Fulvia 58/47, Golf GTI 16
 53/54, DS 21 53/43, 240Z 41/62. The two cameras' curves agree within 1-3% at both ends for most;
 where they part it is at idle (Fulvia, Golf, 240Z, as the Mini and the Escort).
 
+After the second batch (30 cars, 3 December 2026), two cars learned badly, for two reasons:
+
+- **The Ford Fiesta R2** had no cylinder count in the list ("3 or 4"), and learn-cars measures a
+  curve only with one. Its sound, read as a four, is a steady 0.73 of the game's rpm at every rpm: the
+  real car is a 1.6 four, but the game's sound fires as a three. `cylinders: 3` (the count the
+  detectors need is the sound's); right 96/93% (eval-recording now takes the count from the car
+  list, as the page does, not from the recording's file).
+- **The MG Metro 6R4** (V6): the curve was measured with the detectors alone, 2 bands. learn-cars now
+  measures it again with the recording's own tone map (learned from its telemetry), as the page reads
+  a picked or recognised car: 16 bands. The other cars hardly move (E30 15 bands, the same values).
+
+Right with the other camera's curve, chase-far/cockpit, after that: Fiesta R2 96/93, WRX STI NR4
+95/75, E30 93/75, Delta S4 90/87, Fiat 131 90/78, Sierra RS500 89/77, 208 R2 87/78, Adam R2 86/82,
+Lancer Evo VI 83/92, 205 T16 83/88, Quattro S1 E2 82/51, Lancer Evo X 81/60, RS200 80/80, R5 Turbo
+75/73, Mini 72/65, 205 GTI 70/67, Delta Integrale 69/53, Kadett 66/71, Metro 6R4 64/64, Fiesta RX Mk7
+63/56, A110 58/43, Fulvia 58/49, 240Z 57/63, DS 21 56/44, Golf GTI 16v 54/55, Ascona 52/55, Escort
+RS Cosworth 52/45, Escort Mk II 43/54, Stratos 29/45, Impreza 1995 17/20. Against the curves measured
+without the tone map (the 20 cars of both): Stratos +26/+18, 240Z +16, Mini +3/+6; A110 cockpit -18,
+Escort Mk II chase-far -14; the rest within a few points.
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
