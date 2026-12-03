@@ -47,7 +47,8 @@ npm run probe -- revs
 Each gives 5 s to bring the game to the front (`--wait S`). The game pauses when it is not in front,
 and keys go to whatever is in front, so leave it alone while a probe runs.
 
-- `keys` saves the bindings it found to `recordings/keys.json` (revs needs them).
+- `keys` saves the bindings it found to `recordings/keys.json` (revs needs them). The camera key is
+  not in the telemetry, so the probe cannot find it: add it by hand (`"camera": { "key": "C" }`).
 - `text`: show the main menu or the car list first; it prints what it read and keeps the screenshot
   (`recordings/probe-screen.png`).
 - `revs` shifts to neutral and holds every thousand from 2,000 to 80% of max, 4 s each, and prints how
