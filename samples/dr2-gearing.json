@@ -14,15 +14,15 @@
    "source": "bmw-e30-m3-evo-rally--chase-far--20261203-223802.wav"
   },
   "DS Automobiles DS 21": {
-   "driven": "all",
+   "driven": "front",
    "ratios": [
-    null,
-    null,
-    null,
-    36.144
+    100.763,
+    71.862,
+    51.251,
+    36.551
    ],
-   "slip": -1,
-   "source": "ds-automobiles-ds-21--chase-far--20261203-224725.wav"
+   "slip": 0.144,
+   "source": "ds-automobiles-ds-21--chase-far--20261203-235605.wav"
   },
   "Lancia Fulvia HF": {
    "driven": "front",
@@ -49,14 +49,14 @@
   "Peugeot 205 GTI": {
    "driven": "front",
    "ratios": [
-    null,
-    null,
+    88.767,
+    71.087,
     58.139,
     48.562,
     41.425
    ],
-   "slip": 0.103,
-   "source": "peugeot-205-gti--chase-far--20261203-224957.wav"
+   "slip": 0.193,
+   "source": "peugeot-205-gti--chase-far--20261203-235653.wav"
   },
   "Volkswagen Golf GTI 16v": {
    "driven": "front",
@@ -69,6 +69,578 @@
    ],
    "slip": 0.141,
    "source": "volkswagen-golf-gti-16v--chase-far--20261203-224903.wav"
+  },
+  "Alpine Renault A110 1600 S": {
+   "driven": "rear",
+   "ratios": [
+    142.028,
+    96.597,
+    68.71,
+    51.114,
+    39.768
+   ],
+   "slip": 0.142,
+   "source": "alpine-renault-a110-1600-s--chase-far--20261203-231348.wav"
+  },
+  "Aston Martin V8 Vantage GT4": {
+   "driven": "rear",
+   "ratios": [
+    96.658,
+    74.444,
+    58.535,
+    46.989,
+    38.509,
+    32.219
+   ],
+   "slip": 0.258,
+   "source": "aston-martin-v8-vantage-gt4--chase-far--20261203-234237.wav"
+  },
+  "Audi S1 EKS RX quattro": {
+   "driven": "all",
+   "ratios": [
+    115.299,
+    89.664,
+    71.112,
+    57.517,
+    47.444,
+    39.911
+   ],
+   "slip": 0.206,
+   "source": "audi-s1-eks-rx-quattro--chase-far--20261203-235029.wav"
+  },
+  "Audi Sport quattro S1 E2": {
+   "driven": "all",
+   "ratios": [
+    114.129,
+    88.1,
+    68.007,
+    52.497,
+    40.524
+   ],
+   "slip": 0.146,
+   "source": "audi-sport-quattro-s1-e2--chase-far--20261203-232105.wav"
+  },
+  "BMW M2 Competition": {
+   "driven": "rear",
+   "ratios": [
+    103.562,
+    78.357,
+    60.647,
+    48.016,
+    38.889,
+    32.219
+   ],
+   "slip": 1.046,
+   "source": "bmw-m2-competition--chase-far--20261203-234041.wav"
+  },
+  "Chevrolet Camaro GT4.R": {
+   "driven": "rear",
+   "ratios": [
+    90.099,
+    70.628,
+    56.415,
+    45.916,
+    38.079,
+    32.178
+   ],
+   "slip": 0.433,
+   "source": "chevrolet-camaro-gt4-r--chase-far--20261203-234137.wav"
+  },
+  "Citroën C3 R5": {
+   "driven": "all",
+   "ratios": [
+    116.098,
+    87.092,
+    65.332,
+    49.009,
+    36.764
+   ],
+   "slip": 0.119,
+   "source": "citroen-c3-r5--chase-far--20261203-233843.wav"
+  },
+  "Datsun 240Z": {
+   "driven": "rear",
+   "ratios": [
+    102.816,
+    77.718,
+    59.711,
+    46.631,
+    37.014
+   ],
+   "slip": 0.173,
+   "source": "datsun-240z--chase-far--20261203-231823.wav"
+  },
+  "Fiat 131 Abarth": {
+   "driven": "rear",
+   "ratios": [
+    121.243,
+    90.467,
+    69.609,
+    55.231,
+    45.191
+   ],
+   "slip": 0.145,
+   "source": "fiat-131-abarth--chase-far--20261203-231443.wav"
+  },
+  "Ford Escort Mk II": {
+   "driven": "rear",
+   "ratios": [
+    131.178,
+    100.241,
+    78.723,
+    63.539,
+    52.706
+   ],
+   "slip": 0.205,
+   "source": "ford-escort-mk-ii--chase-far--20261203-231259.wav"
+  },
+  "Ford Escort RS Cosworth": {
+   "driven": "all",
+   "ratios": [
+    124.274,
+    94.787,
+    73.635,
+    58.262,
+    46.953,
+    38.539,
+    32.219
+   ],
+   "slip": 0.122,
+   "source": "ford-escort-rs-cosworth--chase-far--20261203-233110.wav"
+  },
+  "Ford Fiesta OMSE SuperCar Lite": {
+   "driven": "all",
+   "ratios": [
+    121.243,
+    98.305,
+    79.707,
+    64.627,
+    52.401,
+    42.487
+   ],
+   "slip": 0.13,
+   "source": "ford-fiesta-omse-supercar-lite--chase-far--20261203-234832.wav"
+  },
+  "Ford Fiesta R2": {
+   "driven": "front",
+   "ratios": [
+    130.992,
+    89.825,
+    66.057,
+    52.096,
+    44.061
+   ],
+   "slip": 0.196,
+   "source": "ford-fiesta-r2--chase-far--20261203-232532.wav"
+  },
+  "Ford Fiesta R5": {
+   "driven": "all",
+   "ratios": [
+    131.376,
+    90.557,
+    65.143,
+    48.906,
+    38.318
+   ],
+   "slip": 0.139,
+   "source": "ford-fiesta-r5--chase-far--20261203-233410.wav"
+  },
+  "Ford Fiesta R5 MKII": {
+   "driven": "all",
+   "ratios": [
+    131.376,
+    89.352,
+    63.557,
+    47.281,
+    36.785
+   ],
+   "slip": 0.168,
+   "source": "ford-fiesta-r5-mkii--chase-far--20261203-233941.wav"
+  },
+  "Ford Fiesta Rallycross (Mk7)": {
+   "driven": "all",
+   "ratios": [
+    108.379,
+    84.672,
+    67.43,
+    54.736,
+    45.29,
+    38.199
+   ],
+   "slip": 0.264,
+   "source": "ford-fiesta-rallycross-mk7--chase-far--20261203-235417.wav"
+  },
+  "Ford Fiesta Rallycross (Mk8)": {
+   "driven": "all",
+   "ratios": [
+    111.991,
+    87.312,
+    69.403,
+    56.246,
+    46.474,
+    39.151
+   ],
+   "slip": 0.189,
+   "source": "ford-fiesta-rallycross-mk8--chase-far--20261203-235320.wav"
+  },
+  "Ford Mustang GT4": {
+   "driven": "rear",
+   "ratios": [
+    104.619,
+    83.174,
+    66.77,
+    54.125,
+    44.302,
+    36.617
+   ],
+   "slip": 0.338,
+   "source": "ford-mustang-gt4--chase-far--20261203-234337.wav"
+  },
+  "Ford RS200": {
+   "driven": "all",
+   "ratios": [
+    121.573,
+    89.521,
+    67.152,
+    51.315,
+    39.945
+   ],
+   "slip": 0.166,
+   "source": "ford-rs200--chase-far--20261203-232342.wav"
+  },
+  "Ford Sierra Cosworth RS500": {
+   "driven": "rear",
+   "ratios": [
+    110.959,
+    79.074,
+    58.507,
+    44.946,
+    35.848
+   ],
+   "slip": 0.202,
+   "source": "ford-sierra-cosworth-rs500--chase-far--20261203-232013.wav"
+  },
+  "Lancia Delta HF Integrale": {
+   "driven": "all",
+   "ratios": [
+    116.507,
+    84.033,
+    63.433,
+    50.111,
+    41.431,
+    35.848
+   ],
+   "slip": 0.147,
+   "source": "lancia-delta-hf-integrale--chase-far--20261203-233007.wav"
+  },
+  "Lancia Delta S4": {
+   "driven": "all",
+   "ratios": [
+    125.754,
+    90.391,
+    66.328,
+    49.687,
+    37.998
+   ],
+   "slip": 0.163,
+   "source": "lancia-delta-s4--chase-far--20261203-232250.wav"
+  },
+  "Lancia Stratos": {
+   "driven": "rear",
+   "ratios": [
+    117.37,
+    85.527,
+    64.49,
+    50.319,
+    40.628
+   ],
+   "slip": 0.164,
+   "source": "lancia-stratos--chase-far--20261203-231728.wav"
+  },
+  "MG Metro 6R4": {
+   "driven": "all",
+   "ratios": [
+    131.178,
+    93.329,
+    68.957,
+    52.912,
+    42.164
+   ],
+   "slip": 0.13,
+   "source": "mg-metro-6r4--chase-far--20261203-232435.wav"
+  },
+  "Mitsubishi Lancer Evolution VI": {
+   "driven": "all",
+   "ratios": [
+    108.74,
+    81.241,
+    62.179,
+    48.752,
+    39.157,
+    32.219
+   ],
+   "slip": 0.139,
+   "source": "mitsubishi-lancer-evolution-vi--chase-far--20261203-232816.wav"
+  },
+  "Mitsubishi Lancer Evolution X": {
+   "driven": "all",
+   "ratios": [
+    110.959,
+    81.858,
+    61.509,
+    47.074,
+    36.695
+   ],
+   "slip": 0.165,
+   "source": "mitsubishi-lancer-evolution-x--chase-far--20261203-233312.wav"
+  },
+  "Mitsubishi Space Star R5": {
+   "driven": "all",
+   "ratios": [
+    130.815,
+    92.62,
+    68.154,
+    52.12,
+    41.425
+   ],
+   "slip": 0.127,
+   "source": "mitsubishi-space-star-r5--chase-far--20261203-233653.wav"
+  },
+  "Opel Adam R2": {
+   "driven": "front",
+   "ratios": [
+    137.817,
+    104.266,
+    80.173,
+    62.656,
+    49.767
+   ],
+   "slip": 0.212,
+   "source": "opel-adam-r2--chase-far--20261203-232624.wav"
+  },
+  "Opel Ascona 400": {
+   "driven": "rear",
+   "ratios": [
+    91.378,
+    72.318,
+    57.234,
+    45.296,
+    35.848
+   ],
+   "slip": 0.134,
+   "source": "opel-ascona-400--chase-far--20261203-231633.wav"
+  },
+  "Opel Corsa Super 1600": {
+   "driven": "front",
+   "ratios": [
+    147.576,
+    116.216,
+    93.209,
+    76.136,
+    63.338,
+    53.664
+   ],
+   "slip": 0.231,
+   "source": "opel-corsa-super-1600--chase-far--20261203-234631.wav"
+  },
+  "Opel Kadett C GT/E": {
+   "driven": "rear",
+   "ratios": [
+    124.274,
+    94.965,
+    74.58,
+    60.195,
+    49.932
+   ],
+   "slip": 0.127,
+   "source": "opel-kadett-c-gt-e--chase-far--20261203-231538.wav"
+  },
+  "Peugeot 205 T16 Evo 2": {
+   "driven": "all",
+   "ratios": [
+    110.466,
+    78.592,
+    58.069,
+    44.558,
+    35.507
+   ],
+   "slip": 0.077,
+   "source": "peugeot-205-t16-evo-2--chase-far--20261203-232157.wav"
+  },
+  "Peugeot 208 R2": {
+   "driven": "front",
+   "ratios": [
+    135.427,
+    99.447,
+    75.48,
+    59.214,
+    48.015
+   ],
+   "slip": 0.173,
+   "source": "peugeot-208-r2--chase-far--20261203-232722.wav"
+  },
+  "Peugeot 208 R5 T16": {
+   "driven": "all",
+   "ratios": [
+    103.562,
+    80.219,
+    62.137,
+    48.131,
+    37.282
+   ],
+   "slip": 0.125,
+   "source": "peugeot-208-r5-t16--chase-far--20261203-233504.wav"
+  },
+  "Peugeot 208 WRX": {
+   "driven": "all",
+   "ratios": [
+    112.977,
+    88.056,
+    69.976,
+    56.698,
+    46.839,
+    39.452
+   ],
+   "slip": 0.264,
+   "source": "peugeot-208-wrx--chase-far--20261203-235126.wav"
+  },
+  "Renault 5 Turbo": {
+   "driven": "rear",
+   "ratios": [
+    115.604,
+    86.529,
+    64.766,
+    48.477,
+    36.284
+   ],
+   "slip": 0.081,
+   "source": "renault-5-turbo--chase-far--20261203-231919.wav"
+  },
+  "Renault Clio R.S. S1600": {
+   "driven": "front",
+   "ratios": [
+    133.667,
+    108.97,
+    89.568,
+    74.228,
+    62.023,
+    52.252
+   ],
+   "slip": 0.211,
+   "source": "renault-clio-r-s-s1600--chase-far--20261203-234535.wav"
+  },
+  "Renault Megane RS RX": {
+   "driven": "all",
+   "ratios": [
+    107.704,
+    79.074,
+    60.007,
+    47.069,
+    38.163
+   ],
+   "slip": 0.156,
+   "source": "renault-megane-rs-rx--chase-far--20261203-235221.wav"
+  },
+  "ŠKODA Fabia R5": {
+   "driven": "all",
+   "ratios": [
+    131.376,
+    89.352,
+    63.557,
+    47.281,
+    36.785
+   ],
+   "slip": 0.068,
+   "source": "skoda-fabia-r5--chase-far--20261203-233748.wav"
+  },
+  "Speedcar Xtrem": {
+   "driven": "rear",
+   "ratios": [
+    227.359,
+    187.714,
+    156.147,
+    130.864,
+    110.499,
+    94.004
+   ],
+   "slip": 0.188,
+   "source": "speedcar-xtrem--chase-far--20261203-234733.wav"
+  },
+  "Subaru Impreza 1995": {
+   "driven": "all",
+   "ratios": [
+    108.74,
+    82.04,
+    63.337,
+    50.036,
+    40.448,
+    33.458
+   ],
+   "slip": 0.122,
+   "source": "subaru-impreza-1995--chase-far--20261203-232910.wav"
+  },
+  "Subaru WRX STI NR4": {
+   "driven": "all",
+   "ratios": [
+    110.466,
+    80.496,
+    60.697,
+    47.359,
+    38.238
+   ],
+   "slip": 0.152,
+   "source": "subaru-wrx-sti-nr4--chase-far--20261203-233212.wav"
+  },
+  "Subaru WRX STI RX": {
+   "driven": "all",
+   "ratios": [
+    106.934,
+    84.072,
+    66.79,
+    53.615,
+    43.489,
+    35.645
+   ],
+   "slip": 0.198,
+   "source": "subaru-wrx-sti-rx--chase-far--20261203-235513.wav"
+  },
+  "Volkswagen Polo GTI R5": {
+   "driven": "all",
+   "ratios": [
+    127.726,
+    90.543,
+    65.606,
+    48.59,
+    36.785
+   ],
+   "slip": 0.105,
+   "source": "volkswagen-polo-gti-r5--chase-far--20261203-233559.wav"
+  },
+  "Volkswagen Polo R Supercar": {
+   "driven": "all",
+   "ratios": [
+    112.792,
+    90.701,
+    73.598,
+    60.261,
+    49.788,
+    41.508
+   ],
+   "slip": 0.176,
+   "source": "volkswagen-polo-r-supercar--chase-far--20261203-234929.wav"
+  },
+  "Volkswagen Polo S1600": {
+   "driven": "front",
+   "ratios": [
+    137.28,
+    110.106,
+    89.768,
+    74.394,
+    62.67,
+    53.664
+   ],
+   "slip": 0.275,
+   "source": "volkswagen-polo-s1600--chase-far--20261203-234438.wav"
   }
  },
  "about": "npm run gear-ratios: per car, the engine rpm per km/h of the driven wheels in each gear (from its pull)"

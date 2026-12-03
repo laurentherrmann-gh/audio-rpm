@@ -219,6 +219,15 @@ right 79% of the steady moments, but shift detection found 4 of its 10 gear chan
 right 3% of the time (a shift every second is not how anyone drives; speed from the sound needs the
 gear, so it must be measured on real driving).
 
+All 52 cars pulled (3 December 2026, 43 minutes; none hit anything). The game's automatic clutch slips
+while the car is slow for the gear (the DS 21 went through every gear with the clutch never in): the
+pull shifts once the clutch has been fully in for 0.3 s. With the clutch in, rpm ÷ the driven wheels'
+speed is constant to the third decimal (the M2: 38.9 in 5th, 32.2 in 6th, on and off the throttle);
+four cars share the same 6th (32.219: Aston Martin GT4, M2, Evo VI, Escort RS Cosworth's 7th). On full
+throttle on the gravel the driven wheels turn 7-28% faster than the car (median 16%), the M2 105%,
+the Camaro 43%, the Mustang 34%: speed from the sound is the car's when it cruises or coasts, and reads
+high while a powerful car pulls.
+
 `--lead S` and `--pulse MS` change how the revs are held (tried on the
 Speedcar Xtrem, both worse).
 
