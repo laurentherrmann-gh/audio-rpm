@@ -106,8 +106,10 @@ test('Tier A runs the whole program standing in neutral, each step stamped with 
     assert.ok(Math.abs(steps[0].mean - 1100) < 50, `idle ${steps[0].mean}`);
     assert.ok(steps.find(s => s.step === 'limiter').peak > 8500, 'the limiter is reached');
     const blips = steps.filter(s => s.step.startsWith('blip')).map(s => s.peak);
-    // at least as high: on a busy machine the timers stretch and the two longer blips can both reach the limiter
-    assert.ok(blips[0] <= blips[1] && blips[1] <= blips[2] && blips[0] < blips[2], `longer blips rev higher: ${blips.map(Math.round)}`);
+    // at least as high: on a busy machine (CI) the timers stretch and the blips can reach the limiter,
+    // the two longer ones or all three
+    const limiter = steps.find(s => s.step === 'limiter').peak;
+    assert.ok(blips[0] <= blips[1] && blips[1] <= blips[2] && (blips[0] < blips[2] || blips[0] >= limiter - 50), `longer blips rev higher: ${blips.map(Math.round)}`);
   } finally { g.stop(); }
 });
 
