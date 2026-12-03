@@ -23,7 +23,9 @@ rpm: 1.046× at idle, about 0.89× from 6,500 rpm to the limiter on the BMW E30,
   Keys are sent by position, named after QWERTY (`KEYCODES`); on AZERTY the probe prints what they
   type (QWERTY W is Z). Each event carries only the modifiers set by the helper: left to macOS, arrow
   keys carry Fn, which can open the emoji picker (Globe key), and the picker then takes every key.
-  `f` prints the app in front: the probes stop as soon as it is no longer the game.
+  `f` prints the app in front (after running the run loop: without it, macOS's answer never changed
+  after the first), `a <pid>` brings an app to the front: the probes stop as soon as the game is no
+  longer in front.
 - `tools/mac/ocr.swift`: reads the text on a screenshot (Vision), JSON lines with positions (0..1).
   The screenshot needs **Screen & System Audio Recording** for the Terminal app.
 - Both are compiled on first use into `tools/mac/bin/` (`xcrun swiftc`; `xcode-select --install` if
@@ -77,6 +79,10 @@ What the probes found on the real game (BMW E30, French AZERTY keyboard, 3 Decem
 - With an automatic gearbox the brake key reverses at a standstill and the telemetry reports it as
   throttle; there is no neutral either. Tier A needs the **manual** gearbox.
 - The game stalls for a moment now and then (clock stopped): the probes wait up to 3 s for it.
+- ffmpeg's avfoundation input lost about a tenth of the sound (0.90 s per second, in holes of 0.1 s,
+  the built-in microphone too), which the recorder filled with silence: the first recordings (00:21
+  and 10:40 on 3 December) have it. `npm run record` now reads the device with
+  `tools/mac/capture.swift` (Core Audio), which gets all of it (1.00×); `--ffmpeg` goes back.
 
 ## Tier A: one car, one camera
 
@@ -88,11 +94,16 @@ npm run drive-car -- --car "BMW E30" --camera chase
 ```
 
 It starts `npm run record` (which takes the game's port and forwards to 20778, where the script
-listens), gives `--wait` s (10) to bring the game to the front, checks that the game's idle and max rpm
+listens), brings the game to the front itself (Accessibility: the key helper's `a <pid>`; macOS
+refuses AppKit's activate and Launch Services to a background program, and System Events' `set
+frontmost` did nothing for CrossOver's window) and puts the terminal back when done. The game comes back paused:
+while its clock is stopped the script presses Enter (Resume), twice at most. (Without the game
+found, `--wait` s to bring it by hand.) It checks that the game's idle and max rpm
 are the car's (`samples/dr2-cars.json`, within 3%: else another car is in the game), and then, in
 neutral (`tierA` in `tools/lib/drive.js`, about 2 minutes): idle 8 s, a warm-up hold at 3,000 (learns
 the offset), a hold every thousand from 2,000 to 90% of the redline (4 s each), a sweep up and down
-over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle. It stops at once if the
+over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle, and 20 brake presses to show
+in the game that it is over (brake lights; the revs do not move in neutral). It stops at once if the
 game leaves the front. Besides the recording it writes `<recording>.drive.json`: each step with the
 game's clock at its start and end (`game_time_s` in the telemetry CSV) and what it reached.
 `--no-record` drives without recording.

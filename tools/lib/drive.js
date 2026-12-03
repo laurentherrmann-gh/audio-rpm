@@ -188,7 +188,8 @@ export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
 /**
  * Tier A (docs/automation.md): standing, in neutral, the whole rev range for the sound → rpm curve.
  * Idle, a warm-up hold (learns the trim), a hold every thousand from 2,000 to 90% of the redline, a
- * slow sweep up and down, blips, the limiter, idle. `scale` shortens every duration (the tests).
+ * slow sweep up and down, blips, the limiter, idle, then 20 brake presses to show it is over.
+ * `scale` shortens every duration (the tests).
  * Each step is returned with the game's clock at its start and end (`game_time_s` in the recording's
  * telemetry), and what it reached.
  * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
@@ -225,5 +226,7 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
   const lim = await run('limiter', () => limiter({ keys, tele, throttle, seconds: Math.max(1, S(3)), rest: S(4) }));
   log(`limiter: ${Math.round(lim.mean)} rpm (peak ${Math.round(lim.peak)})`);
   await run('idle', () => sleep(S(5000)));
+  // the end, to see in the game: 20 brake presses (the brake lights; the revs do not move in neutral)
+  if (bind.brake) await run('end signal', async () => { for (let i = 0; i < 20; i++) { keys.tap(bind.brake.key, 300); await sleep(S(600)); } });
   return steps;
 }

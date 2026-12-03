@@ -3,7 +3,7 @@
 //   npm run record -- --car "Ford Fiesta R5" --camera bonnet
 //   (drive; Ctrl-C to stop)
 //
-// The sound is what the Mac plays (BlackHole, as for the page), read through ffmpeg; the telemetry is
+// The sound is what the Mac plays (BlackHole, as for the page), read by tools/mac/capture.swift (ffmpeg elsewhere); the telemetry is
 // the game's UDP packets (hardware_settings_config.xml: <udp enabled="true" extradata="3"
 // ip="127.0.0.1" port="20777" delay="1" />). Both are stamped on one clock, so that the telemetry's
 // rpm and gear can be the truth for the sound: see lib/recording.js for the files, and
@@ -13,7 +13,8 @@
 //   --camera NAME     bonnet, cockpit, chase… (free text: it names the file)
 //   --port N          UDP port of the game's telemetry (20777)
 //   --forward H:P     also pass every packet on (e.g. to SimHub on another port)
-//   --device NAME     audio input to record (BlackHole 2ch)
+//   --device NAME     audio input to record (BlackHole 2ch); read by tools/mac/capture.swift on the Mac
+//   --ffmpeg          read it with ffmpeg instead (on the Mac it lost a tenth of the sound)
 //   --seconds N       stop by itself after N s
 //   --out DIR         where to write (recordings/)
 //   --list            print the audio inputs ffmpeg sees, and stop
@@ -79,7 +80,11 @@ else {
       : ' ffmpeg lists none: this needs a Mac (or --audio-cmd), and the terminal needs the permission to use the microphone (System Settings → Privacy & Security → Microphone).'));
     process.exit(1);
   }
-  audio = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-f', 'avfoundation', '-thread_queue_size', '4096', '-i', `:${dev.index}`, '-ac', '1', '-ar', String(FS), '-f', 'f32le', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // ffmpeg's avfoundation input lost about a tenth of the sound on the Mac (0.90 s per second, in
+  // holes of a tenth of a second, then filled with silence below): a Core Audio helper reads the
+  // device instead. --ffmpeg goes back to ffmpeg.
+  if (process.platform === 'darwin' && !argv.includes('--ffmpeg')) audio = spawn((await import('./lib/mac.js')).helper('capture'), [dev.name], { stdio: ['ignore', 'pipe', 'inherit'] });
+  else audio = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', '-f', 'avfoundation', '-thread_queue_size', '4096', '-i', `:${dev.index}`, '-ac', '1', '-ar', String(FS), '-f', 'f32le', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
 const outDir = path.resolve(ROOT, opt('out', 'recordings'));

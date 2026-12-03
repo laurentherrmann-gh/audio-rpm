@@ -68,6 +68,23 @@ export async function gameInFront(keys) {
   };
 }
 
+/** The pid of the running app whose process name matches `re` (the game: /dirtrally2/i), or null. */
+export function findApp(re) {
+  const r = spawnSync('pgrep', ['-fl', '.'], { encoding: 'utf8' });
+  const line = (r.stdout || '').split('\n').find(l => re.test(l));
+  return line ? Number(line.split(' ')[0]) : null;
+}
+
+/** Bring the app with this pid to the front (the key helper, AppKit). Resolves true once `keys.front()` says it is there. */
+export async function bringToFront(keys, pid, timeout = 5000) {
+  keys.send(`a ${Number(pid)}`);
+  for (const t0 = Date.now(); Date.now() - t0 < timeout;) {
+    if ((await keys.front()).pid === Number(pid)) return true;
+    await new Promise(res => setTimeout(res, 100));
+  }
+  return false;
+}
+
 /**
  * What the keys type on this Mac's keyboard layout. Keys are sent by position and named after a
  * QWERTY keyboard (KEYCODES); on AZERTY (French, Belgian) the key at QWERTY W types Z, and so on.

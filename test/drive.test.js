@@ -95,10 +95,10 @@ test('Tier A runs the whole program standing in neutral, each step stamped with 
   const g = fakeGame({ keyLag: 50, fall: 1 });
   await new Promise(r => setTimeout(r, 1200));
   try {
-    const steps = await tierA({ keys: g.keys, tele: g.tele, bind: { throttle: { key: 'W' }, gearDown: { key: 'Q' } }, redline: 8900, scale: 0.1 });
+    const steps = await tierA({ keys: g.keys, tele: g.tele, bind: { throttle: { key: 'W' }, brake: { key: 'S' }, gearDown: { key: 'Q' } }, redline: 8900, scale: 0.1 });
     assert.equal(g.tele.latest.gear, 0, 'in neutral');
     assert.deepEqual(steps.map(s => s.step), ['idle', 'warm-up', ...[2, 3, 4, 5, 6, 7, 8].map(k => `hold ${k}000`), 'sweep up', 'sweep down',
-      ...[100, 200, 400, 100, 200, 400].map(ms => `blip ${ms} ms`), 'limiter', 'idle']);
+      ...[100, 200, 400, 100, 200, 400].map(ms => `blip ${ms} ms`), 'limiter', 'idle', 'end signal']);
     for (let i = 0; i < steps.length; i++) {
       assert.ok(steps[i].to > steps[i].from, `${steps[i].step} takes game time`);
       if (i) assert.ok(steps[i].from >= steps[i - 1].to, 'in order');

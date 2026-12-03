@@ -3,15 +3,16 @@
 //
 //   npm run drive-car -- --car "BMW E30" --camera chase
 //
-// The car must be standing in Free Roam (DirtFish), manual gearbox, with the camera already chosen,
-// and the game in front within --wait seconds. Keys from recordings/keys.json (npm run probe -- keys).
+// The car must be standing in Free Roam (DirtFish), manual gearbox, with the camera already chosen.
+// The script brings the game to the front itself and puts back the app that was there (the terminal)
+// when done; if it cannot find the game, it gives --wait seconds to bring it to the front by hand. Keys from recordings/keys.json (npm run probe -- keys).
 // Writes the recording (recordings/<car>--<camera>--<time>.wav, .telemetry.csv, …) and, next to it,
 // <…>.drive.json: each step of the program with the game's clock at its start and end
 // (game_time_s in the telemetry) and what it reached.
 //
 //   --car NAME       the car, as in samples/dr2-cars.json (checked against the game's idle and max rpm)
 //   --camera NAME    names the recording
-//   --wait S         seconds to bring the game to the front (10)
+//   --wait S         seconds to bring the game to the front by hand, when it is not found (10)
 //   --port N         the game's telemetry port (20777); the recorder listens there and forwards to N+1
 //   --no-record      drive only
 import { spawn } from 'node:child_process';
@@ -54,28 +55,47 @@ async function stopRecorder() {
 
 const tele = new Telemetry();
 try { await tele.listen(listenPort); } catch (e) { console.error(`UDP port ${listenPort}: ${e.message}`); await stopRecorder(); process.exit(1); }
-const { Keys, gameInFront } = await import('./lib/mac.js');
+const { Keys, gameInFront, findApp, bringToFront } = await import('./lib/mac.js');
 const keys = await Keys.open();
 if (!keys.trusted) { console.error('macOS does not let this Terminal send keys (Accessibility).'); await stopRecorder(); process.exit(1); }
 
-let steps = [], error = null;
+let steps = [], error = null, previous = null;
 try {
   await sleep(1500);
   if (recorder && recorder.exitCode !== null) throw new Error(`the recorder stopped:\n${recOut.trim()}`);
   console.log(`${car.car}, camera "${camera}"${record ? ', recording' : ''}. Standing, manual gearbox, camera chosen.`);
-  process.stdout.write('Switch to the game now: ');
-  for (let i = wait; i > 0; i--) { process.stdout.write(`${i} `); await sleep(1000); }
-  console.log('');
-  await sleep(500);
+  const game = findApp(/dirtrally2\.exe/i);
+  if (game) {
+    // bring the game to the front ourselves, and put back what was there once done
+    previous = await keys.front();
+    if (!(await bringToFront(keys, game))) throw new Error('could not bring the game to the front');
+    console.log('The game is in front: leave the Mac alone until it comes back here.');
+    // the game comes back paused: Enter resumes it (pressed only while its clock is stopped)
+    for (let tries = 0; tries < 3 && !tele.live(); tries++) {
+      for (let i = 0; i < 15 && !tele.live(); i++) await sleep(100);
+      if (tele.live() || tries === 2) break;
+      console.log('The game is paused: Enter to resume.');
+      keys.tap('Return', 100);
+      await sleep(1000);
+    }
+  } else {
+    process.stdout.write('The game was not found running (dirtrally2.exe): switch to it now: ');
+    for (let i = wait; i > 0; i--) { process.stdout.write(`${i} `); await sleep(1000); }
+    console.log('');
+    await sleep(500);
+  }
   if (!tele.live()) throw new Error('no running game on the telemetry (in front, out of the pause menu?)');
   const guard = await gameInFront(keys);
   const p = tele.latest, off = (a, b) => Math.abs(a / b - 1) > 0.03;
   if (off(p.idleRpm, car.idle) || off(p.maxRpm, car.redline)) throw new Error(`the game's car has idle ${Math.round(p.idleRpm)} and max ${Math.round(p.maxRpm)} rpm, ${car.car} has ${car.idle} and ${car.redline}: another car is in the game`);
   steps = await tierA({ keys, tele, bind, redline: car.redline, guard, log: s => console.log('  ' + s) });
+  console.log('Done (the brake presses in the game).');
 } catch (e) {
   error = e.message;
   console.error(`\nStopped: ${error}`);
 } finally {
+  keys.releaseAll();
+  if (previous) await bringToFront(keys, previous.pid).catch(() => {});
   keys.close(); tele.close();
 }
 
