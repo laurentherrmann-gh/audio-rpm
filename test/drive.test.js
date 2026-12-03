@@ -6,11 +6,12 @@ import { Telemetry, findBindings, holdRevs, toNeutral } from '../tools/lib/drive
  * A stand-in for the game: keys go in, packets come out 60 times a second. A keyboard throttle
  * ramps (as games do with keys), the revs follow it with some lag, the gearbox steps on taps.
  */
-function fakeGame({ bind = { throttle: 'W', brake: 'S', left: 'A', right: 'D', up: 'E', down: 'Q' }, idle = 1100, max = 8900, automatic = false } = {}) {
+function fakeGame({ bind = { throttle: 'W', brake: 'S', left: 'A', right: 'D', up: 'E', down: 'Q' }, idle = 1100, max = 8900, automatic = false, keyLag = 0, fall = 3 } = {}) {
   const tele = new Telemetry(), held = new Set();
+  const later = fn => (keyLag ? setTimeout(fn, keyLag) : fn());
   const s = { time: 0, rpm: idle, throttle: 0, brake: 0, steer: 0, gear: 1, maxGears: 6, idleRpm: idle, maxRpm: max, speed: 0 };
   const keys = {
-    down: k => held.add(k), up: k => held.delete(k),
+    down: k => later(() => held.add(k)), up: k => later(() => held.delete(k)),
     tap: k => { if (k === bind.up) s.gear = Math.min(6, s.gear + 1); if (k === bind.down) s.gear = Math.max(0, s.gear - 1); },
   };
   const dt = 1 / 60, timer = setInterval(() => {
@@ -27,7 +28,7 @@ function fakeGame({ bind = { throttle: 'W', brake: 'S', left: 'A', right: 'D', u
     s.steer = Math.max(-1, Math.min(1, s.steer + ((held.has(bind.right) ? 1 : 0) - (held.has(bind.left) ? 1 : 0)) * 4 * dt - s.steer * 2 * dt));
     // in neutral the engine spins up fast and falls back fast; in gear it does not move, standing
     const free = s.gear === 0 ? 1 : 0.05;
-    s.rpm += dt * free * (s.throttle * 30000 - (s.rpm - idle) * 3);
+    s.rpm += dt * free * (s.throttle * 30000 - (s.rpm - idle) * fall);
     s.rpm = Math.max(idle, Math.min(max * 1.02, s.rpm));
     tele.push({ ...s });
   }, 1000 / 60);
@@ -66,6 +67,22 @@ test('a pulsed on/off throttle holds the revs steady in neutral', async () => {
     for (const target of [3000, 6000]) {
       const r = await holdRevs({ keys: g.keys, tele: g.tele, throttle: 'W', target, seconds: 2.5 });
       assert.ok(r.within3 >= 0.8, `${target}: within ±3% ${(100 * r.within3).toFixed(0)}% of the time, mean ${Math.round(r.mean)} ± ${Math.round(r.sd)}`);
+    }
+  } finally { g.stop(); }
+});
+
+test('a game that takes the key late and whose revs fall slowly (the real one held 400-470 rpm high) is held around the target all the same', async () => {
+  const g = fakeGame({ keyLag: 50, fall: 1 });
+  await new Promise(r => setTimeout(r, 1200));
+  try {
+    assert.ok(await toNeutral({ keys: g.keys, tele: g.tele, gearDown: 'Q' }));
+    const plain = await holdRevs({ keys: g.keys, tele: g.tele, throttle: 'W', target: 4000, seconds: 3, learn: 0 });
+    assert.ok(plain.mean > 4000 * 1.03, `without learning it settles high (${Math.round(plain.mean)}), else this test shows nothing`);
+    let trim = 0;
+    for (const target of [3000, 5000, 7000]) {
+      const r = await holdRevs({ keys: g.keys, tele: g.tele, throttle: 'W', target, seconds: 4, trim });
+      trim = r.trim;
+      assert.ok(Math.abs(r.mean / target - 1) < 0.015, `${target}: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} (without learning: ${Math.round(plain.mean)} at 4000)`);
     }
   } finally { g.stop(); }
 });

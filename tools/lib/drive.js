@@ -130,18 +130,23 @@ export async function toNeutral({ keys, tele, gearDown, tries = 8 }) {
 /**
  * Hold the revs at `target` with an on/off key (a keyboard throttle): press when the revs, carried on
  * by their rate of change for `lead` s, fall below the band, let go when they rise above it.
- * @returns {Promise<{ target:number, mean:number, within3:number, sd:number, n:number }>} over the last
+ * @returns {Promise<{ target:number, mean:number, within3:number, sd:number, n:number, trim:number }>} over the last
  *   `judge` share of the hold: mean rpm, share of packets within ±3% of the target, spread
  */
-export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band = 0.01, lead = 0.06, judge = 0.6 }) {
-  let pressed = false, prev = null;
+export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band = 0.01, lead = 0.06, judge = 0.6, trim = 0, learn = 2 }) {
+  let pressed = false, prev = null, reached = false;
   const seen = [], t0 = performance.now() / 1000;
+  // `trim`: how far above the target the revs settle (the game's lag on the key); aimed below by that
+  // much, learned on the way (`learn` per second, once the target is first reached) and passed on.
   const stop = tele.onPacket((p, w) => {
-    const slope = prev && w > prev.w ? (p.rpm - prev.rpm) / (w - prev.w) : 0;
+    const dt = prev && w > prev.w ? w - prev.w : 0;
+    const slope = dt ? (p.rpm - prev.rpm) / dt : 0;
     prev = { w, rpm: p.rpm };
-    const ahead = p.rpm + slope * lead;
-    if (!pressed && ahead < target * (1 - band)) { keys.down(throttle); pressed = true; }
-    else if (pressed && ahead > target * (1 + band)) { keys.up(throttle); pressed = false; }
+    if (p.rpm >= target) reached = true;
+    if (reached) trim = Math.max(-0.2 * target, Math.min(0.2 * target, trim + learn * dt * (p.rpm - target)));
+    const aim = target - trim, ahead = p.rpm + slope * lead;
+    if (!pressed && ahead < aim * (1 - band)) { keys.down(throttle); pressed = true; }
+    else if (pressed && ahead > aim * (1 + band)) { keys.up(throttle); pressed = false; }
     seen.push({ t: w - t0, rpm: p.rpm });
   });
   await sleep(seconds * 1000);
@@ -150,5 +155,5 @@ export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band
   const late = seen.filter(s => s.t >= seconds * (1 - judge)).map(s => s.rpm), n = late.length;
   const mean = late.reduce((a, b) => a + b, 0) / Math.max(1, n);
   const sd = Math.sqrt(late.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n));
-  return { target, mean, within3: late.filter(r => Math.abs(r / target - 1) <= 0.03).length / Math.max(1, n), sd, n };
+  return { target, mean, within3: late.filter(r => Math.abs(r / target - 1) <= 0.03).length / Math.max(1, n), sd, n, trim };
 }

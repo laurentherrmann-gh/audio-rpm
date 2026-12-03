@@ -108,11 +108,12 @@ if (what === 'keys') {
   if (!targets.length) for (let r = 2000; r <= 0.8 * max; r += 1000) targets.push(r);
   console.log(`Car: idle ${Math.round(tele.latest.idleRpm)}, max ${Math.round(max)} rpm. Holding ${targets.join(', ')} rpm, 4 s each.\n`);
   const rows = [];
+  let trim = 0;
   for (const target of targets) {
     await guard();
-    const r = await holdRevs({ keys, tele, throttle: b.throttle.key, target });
-    rows.push(r);
-    console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±3% ${(100 * r.within3).toFixed(0)}% of the time`);
+    const r = await holdRevs({ keys, tele, throttle: b.throttle.key, target, trim });
+    rows.push(r); trim = r.trim;
+    console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±3% ${(100 * r.within3).toFixed(0)}% of the time · aimed ${Math.round(r.trim)} below`);
     await sleep(1500);
   }
   keys.close(); tele.close();
