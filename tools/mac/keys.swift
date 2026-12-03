@@ -3,17 +3,29 @@
 //   d <keycode>         key down
 //   u <keycode>         key up
 //   t <keycode> [ms]    tap: down, wait (default 80 ms), up
+//   f                   prints "front <pid> <name>": the app in front, which gets the keys
 //   q                   quit
 // Prints "ready trusted=1" first (or trusted=0: macOS has not allowed this terminal to control the
 // computer, System Settings → Privacy & Security → Accessibility, and the keys would go nowhere).
+//
+// Each event carries only the modifier flags set here. Left to itself, macOS marks arrow keys with the
+// Fn flag, and a posted Fn can count as a press of the Globe key, which opens the emoji picker: the
+// picker then takes every key after it, and the game, no longer in front, pauses.
 import Foundation
+import AppKit
 import CoreGraphics
 import ApplicationServices
 
 setvbuf(stdout, nil, _IONBF, 0)
-let source = CGEventSource(stateID: .hidSystemState)
+let source = CGEventSource(stateID: .privateState)
+let modifiers: [CGKeyCode: CGEventFlags] = [
+  56: .maskShift, 60: .maskShift, 59: .maskControl, 62: .maskControl, 58: .maskAlternate, 61: .maskAlternate,
+]
+var held: CGEventFlags = []
 func post(_ code: CGKeyCode, _ down: Bool) {
   guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return }
+  if let m = modifiers[code] { if down { held.insert(m) } else { held.remove(m) } }
+  e.flags = held
   e.post(tap: .cghidEventTap)
 }
 print("ready trusted=\(AXIsProcessTrusted() ? 1 : 0)")
@@ -30,6 +42,9 @@ while let line = readLine() {
       usleep(useconds_t((p.count > 2 ? Int(p[2]) ?? 80 : 80) * 1000))
       post(c, false)
     }
+  case "f":
+    let app = NSWorkspace.shared.frontmostApplication
+    print("front \(app?.processIdentifier ?? 0) \(app?.localizedName ?? app?.bundleIdentifier ?? "?")")
   case "q": exit(0)
   default: break
   }

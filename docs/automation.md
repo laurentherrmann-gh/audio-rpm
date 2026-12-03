@@ -20,6 +20,10 @@ rpm: 1.046× at idle, about 0.89× from 6,500 rpm to the limiter on the BMW E30,
 
 - `tools/mac/keys.swift`: posts key presses (CGEvent). Reads `d <code>`, `u <code>`, `t <code> [ms]`,
   `q` on stdin. Needs **Accessibility** for the Terminal app.
+  Keys are sent by position, named after QWERTY (`KEYCODES`); on AZERTY the probe prints what they
+  type (QWERTY W is Z). Each event carries only the modifiers set by the helper: left to macOS, arrow
+  keys carry Fn, which can open the emoji picker (Globe key), and the picker then takes every key.
+  `f` prints the app in front: the probes stop as soon as it is no longer the game.
 - `tools/mac/ocr.swift`: reads the text on a screenshot (Vision), JSON lines with positions (0..1).
   The screenshot needs **Screen & System Audio Recording** for the Terminal app.
 - Both are compiled on first use into `tools/mac/bin/` (`xcrun swiftc`; `xcode-select --install` if

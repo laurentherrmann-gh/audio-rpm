@@ -26,24 +26,41 @@ export class Keys {
   static async open() {
     const k = new Keys(), proc = spawn(helper('keys'), [], { stdio: ['pipe', 'pipe', 'inherit'] });
     k.proc = proc;
-    k.trusted = await new Promise((res, rej) => {
-      proc.stdout.once('data', d => res(/trusted=1/.test(String(d))));
-      proc.once('error', rej);
+    let buf = '';
+    proc.stdout.on('data', d => {
+      buf += d;
+      for (let i; (i = buf.indexOf('\n')) >= 0;) { const l = buf.slice(0, i); buf = buf.slice(i + 1); k.waiting.shift()?.(l); }
     });
+    k.trusted = await new Promise((res, rej) => { k.waiting.push(l => res(/trusted=1/.test(l))); proc.once('error', rej); });
     const release = () => { k.releaseAll(); };
     process.once('SIGINT', () => { release(); process.exit(130); });
     process.once('exit', release);
     return k;
   }
 
-  constructor() { this.down_ = new Set(); }
+  constructor() { this.down_ = new Set(); this.waiting = []; }
   code(name) { const c = KEYCODES[name]; if (c === undefined) throw new Error(`unknown key ${name}`); return c; }
   send(line) { if (!this.proc.killed) this.proc.stdin.write(line + '\n'); }
   down(name) { this.down_.add(name); this.send(`d ${this.code(name)}`); }
   up(name) { this.down_.delete(name); this.send(`u ${this.code(name)}`); }
   tap(name, ms = 80) { this.send(`t ${this.code(name)} ${ms}`); }
+  /** The app in front, which gets the keys: { pid, name }. */
+  front() {
+    return new Promise(res => { this.waiting.push(l => { const m = /^front (\d+) (.*)$/.exec(l); res({ pid: Number(m?.[1] ?? 0), name: m?.[2] ?? '?' }); }); this.send('f'); });
+  }
   releaseAll() { for (const n of [...this.down_]) this.up(n); }
   close() { this.releaseAll(); this.send('q'); }
+}
+
+/**
+ * What the keys type on this Mac's keyboard layout. Keys are sent by position and named after a
+ * QWERTY keyboard (KEYCODES); on AZERTY (French, Belgian) the key at QWERTY W types Z, and so on.
+ */
+export function keyLabel() {
+  const r = spawnSync('defaults', ['read', 'com.apple.HIToolbox', 'AppleCurrentKeyboardLayoutInputSourceID'], { encoding: 'utf8' });
+  if (!/French|Belgian/i.test(r.stdout ?? '')) return k => k;
+  const azerty = { A: 'Q', Q: 'A', W: 'Z', Z: 'W', M: ',' };
+  return k => (azerty[k] ? `${azerty[k]} (AZERTY; QWERTY ${k})` : k);
 }
 
 /**

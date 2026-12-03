@@ -51,18 +51,38 @@ async function openKeys() {
   return keys;
 }
 
+/**
+ * The app in front must be the game, and stay so: keys go to whatever is in front. Returns a guard
+ * that throws once another app (a terminal, a picker that opened) has taken the front.
+ */
+async function gameInFront(keys) {
+  const game = await keys.front();
+  if (/terminal|iterm|warp|ghostty|code|claude|finder/i.test(game.name)) {
+    console.error(`${game.name} is in front, not the game: no keys sent.`); keys.close(); process.exit(1);
+  }
+  console.log(`Sending keys to ${game.name} (pid ${game.pid}).`);
+  return async () => {
+    const now = await keys.front();
+    if (now.pid !== game.pid) { keys.releaseAll(); throw new Error(`${now.name} came in front of ${game.name}: stopped, no more keys sent`); }
+  };
+}
+
 if (what === 'keys') {
   const tele = await telemetry(), keys = await openKeys();
   console.log('Put a car on a stage or in Free Roam (DirtFish), standing still. The probe presses keys and watches the telemetry; the car will rev, steer and change gear.');
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry: is the game in front, out of the pause menu, with the udp line set?'); keys.close(); tele.close(); process.exit(1); }
-  const found = await findBindings({ keys, tele, log: s => console.log(s) });
+  const guard = await gameInFront(keys), label = (await import('./lib/mac.js')).keyLabel();
+  let found;
+  try { found = await findBindings({ keys, tele, log: s => console.log(s), label, guard }); } catch (e) {
+    console.error(`\n${e.message}. Nothing saved.`); keys.close(); tele.close(); process.exit(1);
+  }
   keys.close(); tele.close();
   mkdirSync(path.dirname(BINDINGS), { recursive: true });
   writeFileSync(BINDINGS, JSON.stringify(found, null, 1) + '\n');
   console.log('\nFound:');
-  for (const [k, v] of Object.entries(found)) console.log(`  ${k.padEnd(10)} ${v ? v.key : 'NONE of the keys tried: say which key the game uses (Options → Controls → keyboard)'}`);
+  for (const [k, v] of Object.entries(found)) console.log(`  ${k.padEnd(10)} ${v ? label(v.key) : 'NONE of the keys tried: say which key the game uses (Options → Controls → keyboard)'}`);
   console.log(`Saved to ${path.relative(ROOT, BINDINGS)}.`);
 } else if (what === 'text') {
   const { screenText } = await import('./lib/mac.js');
@@ -81,12 +101,14 @@ if (what === 'keys') {
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry.'); keys.close(); tele.close(); process.exit(1); }
+  const guard = await gameInFront(keys);
   if (!(await toNeutral({ keys, tele, gearDown: b.gearDown.key }))) console.log(`Could not reach neutral (gear ${tele.latest.gear}): revving anyway.`);
   const max = tele.latest.maxRpm, targets = opt('targets') ? opt('targets').split(',').map(Number) : [];
   if (!targets.length) for (let r = 2000; r <= 0.8 * max; r += 1000) targets.push(r);
   console.log(`Car: idle ${Math.round(tele.latest.idleRpm)}, max ${Math.round(max)} rpm. Holding ${targets.join(', ')} rpm, 4 s each.\n`);
   const rows = [];
   for (const target of targets) {
+    await guard();
     const r = await holdRevs({ keys, tele, throttle: b.throttle.key, target });
     rows.push(r);
     console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±3% ${(100 * r.within3).toFixed(0)}% of the time`);

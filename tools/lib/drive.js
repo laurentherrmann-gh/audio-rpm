@@ -68,8 +68,9 @@ export class Telemetry {
  * way), 'gearUp', 'gearDown' (the gear changes that way after a tap).
  * @returns {Promise<{ key:string, sign?:number } | null>}
  */
-export async function findBinding({ keys, tele, kind, candidates, hold = 700, settle = 700, log = () => {} }) {
+export async function findBinding({ keys, tele, kind, candidates, hold = 700, settle = 700, log = () => {}, label = k => k, guard = async () => {} }) {
   for (const key of candidates) {
+    await guard();
     if (!tele.live()) throw new Error('the game is not sending, or is paused: it must be in front, on a stage or in Free Roam (DirtFish)');
     if (kind === 'gearUp' || kind === 'gearDown') {
       const before = tele.latest.gear;
@@ -77,7 +78,7 @@ export async function findBinding({ keys, tele, kind, candidates, hold = 700, se
       await sleep(settle);
       const after = tele.latest.gear;
       const moved = kind === 'gearUp' ? after > before : after < before;
-      log(`  ${key}: gear ${before} → ${after}${moved ? '  ✓' : ''}`);
+      log(`  ${label(key)}: gear ${before} → ${after}${moved ? '  ✓' : ''}`);
       if (moved) return { key };
       continue;
     }
@@ -89,19 +90,22 @@ export async function findBinding({ keys, tele, kind, candidates, hold = 700, se
     await sleep(settle);
     const peak = during.reduce((a, v) => (Math.abs(v) > Math.abs(a) ? v : a), 0);
     const ok = kind === 'steer' ? Math.abs(peak) >= 0.3 : peak >= 0.5;
-    log(`  ${key}: ${field} reached ${peak.toFixed(2)}${ok ? '  ✓' : ''}`);
+    log(`  ${label(key)}: ${field} reached ${peak.toFixed(2)}${ok ? '  ✓' : ''}`);
     if (ok) return kind === 'steer' ? { key, sign: Math.sign(peak) } : { key };
   }
   return null;
 }
 
-/** Find every control's key. Returns { throttle, brake, steerLeft, steerRight, gearUp, gearDown } (null where none answered). */
-export async function findBindings({ keys, tele, candidates = CANDIDATES, log = () => {} }) {
+/**
+ * Find every control's key. Returns { throttle, brake, steerLeft, steerRight, gearUp, gearDown } (null where none answered).
+ * `guard` runs before each key and throws to stop (the game no longer in front); `label` names a key for the log.
+ */
+export async function findBindings({ keys, tele, candidates = CANDIDATES, log = () => {}, label, guard }) {
   const found = {};
   const taken = () => Object.values(found).filter(Boolean).map(b => b.key);
   for (const [name, kind] of [['throttle', 'throttle'], ['brake', 'brake'], ['steerLeft', 'steer'], ['steerRight', 'steer'], ['gearUp', 'gearUp'], ['gearDown', 'gearDown']]) {
     log(`${name}:`);
-    found[name] = await findBinding({ keys, tele, kind, candidates: candidates[name].filter(k => !taken().includes(k)), log });
+    found[name] = await findBinding({ keys, tele, kind, candidates: candidates[name].filter(k => !taken().includes(k)), log, label, guard });
   }
   return found;
 }
