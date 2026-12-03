@@ -67,7 +67,7 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 | `npm run record` · `npm run eval-recording` | PC version of the game: record its sound and telemetry together, one recording per car and camera · score the detectors against the game's own rpm and gear. `npm run learn-cars` then learns the car from it ([what to drive](docs/car-sounds.md#what-to-drive)) |
 | `npm run reference-rpm` | the offline reference RPM of a recording, as CSV (and a tacho track) |
 | `npm run analyze -- clip.wav` | replay any recording through the detectors |
-| `npm run drive-all` · `npm run check-recordings` · `npm run eval-recordings` | the Mac picks each car in the game, records it standing on two cameras, and checks the recordings · the detectors against the game's rpm on all of them ([automation](docs/automation.md)) |
+| `npm run drive-all` · `npm run check-recordings` · `npm run eval-recordings` · `npm run tune` | the Mac picks each car in the game, records it standing on two cameras, and checks the recordings · the detectors against the game's rpm on all of them · many settings tried at once on them ([automation](docs/automation.md)) |
 | `npm run listen` | stand-in for SimHub: prints the telemetry it receives |
 | `npm run make-wav` | a test engine sound |
 

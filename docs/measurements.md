@@ -665,6 +665,29 @@ both detectors agree), and mostly below 4,000 rpm, where the tones are a few Hz 
   4,000 rpm too.)
 - Bands where the car's recordings disagree by more than 5-12% left out of its curve: no change.
 
+### Many settings at once (`npm run tune`)
+
+`tools/tune.js` runs a grid of settings in parallel (one job per setting and car, on every core but
+one), scored as eval-recordings. A setting that changes the tone maps' `TONES` relearns the car's two
+maps for it (the same as learn-cars: today's settings relearned score exactly as the stored maps).
+`--grid tones|rule|path`, or a JSON file of settings; results in `recordings/tune-<grid>.json`. 35
+settings × 52 cars take 14 minutes.
+
+- **Tone maps** (21 settings): finer is worse. 1,000 rpm bands 65-67%, 750 rpm 65-66%, 500 rpm
+  63-64%, 24 orders 65-66%, against 67%: a 35-second recording has too few spectra per band for
+  them. Tolerance 4.5% 67% (8 up, 4 down), the floors and `minFrames` level or worse.
+- **The tone rule** (`margin`, `sure`, `fits`: 27 combinations): none better; `fits` 5 64-65%.
+- **`firingMargin`** (a multiple of the pitch taken for the firing tone if this many dB louder): 6 →
+  68% (4 up, none down), 10 → 68% (8 up, none down), off 68% (11 up, 4 down). On the clips 10 costs a
+  point (91% against 92%, split 90% against 91%; the steady revs the same, the moving ones 1 point
+  lower): left at 3.
+- **The path** (19 settings): its costs level or worse. Read 80 ms back (`look`) instead of 30:
+  70% (8 up, none down; below 4,000 rpm 59%, above 83%; under 50%: 14 recordings, not 17), 50 ms 68%,
+  0 ms 64%: the gyroball's readings are 85 ms old when they arrive, and the later the path is read,
+  the more of them it has. The benchmark measures each recording's delay and scores the steady revs,
+  so it does not see the 50 ms more lag that costs the tach. Left at 30 ms: no lag is added for
+  accuracy.
+
 The Impreza 1995 (flat four) is its own case: the pitch detector finds nothing most of the time, the
 gyroball reads ×1.6-1.9 at idle and scatters above. What would help these cars is a finer model of
 each car's sound than the tone map (narrower rpm bands, more orders), learned from these recordings.

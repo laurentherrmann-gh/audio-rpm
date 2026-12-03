@@ -11,7 +11,7 @@
 // Learned by tools/cars.js from recordings whose rpm is known (the offline reference rpm), read
 // from the same spectrum the pipeline has live, so that whatever that spectrum smears at low revs is
 // smeared the same way in the map.
-export const TONES = Object.freeze({
+export const TONES = {
   orders: 16,      // cycle orders compared: up to 4× the firing tone of a four, 2× that of a V8
   tol: 0.03,       // a tone may sit this far (relative) from its place: the revs move within the window
   floorDb: 40,     // orders more than this below the loudest count as that floor
@@ -21,7 +21,9 @@ export const TONES = Object.freeze({
   sure: 2,         // a fit this close (the car's own sound is at 1 to 2, a wrong rpm mostly above 4) stands by itself
   margin: 1.2,    // another rpm must fit this much better (in squared deviations per order) than the one chosen…
   fits: 3.5,       // …and fit the car at all
-});
+};
+/** Change TONES in place (tools/tune.js tries settings this way; the page never calls it). */
+export function setTones(changes) { Object.assign(TONES, changes); }
 
 const bandOf = rpm => { let b = 0; while (b < TONES.edges.length && rpm >= TONES.edges[b]) b++; return b; };
 
