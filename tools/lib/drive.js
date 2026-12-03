@@ -195,7 +195,7 @@ export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
  * telemetry), and what it reached.
  * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
  */
-export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1 }) {
+export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1, endSignal = true }) {
   const throttle = bind.throttle.key, steps = [], S = s => s * scale;
   const run = async (step, fn) => {
     await guard();
@@ -231,6 +231,6 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
   log(`limiter: ${Math.round(lim.mean)} rpm (peak ${Math.round(lim.peak)})`);
   await run('idle', () => sleep(S(2000)));
   // the end, to see in the game: 5 brake presses (the brake lights; the revs do not move in neutral)
-  if (bind.brake) await run('end signal', async () => { for (let i = 0; i < 5; i++) { keys.tap(bind.brake.key, 300); await sleep(S(600)); } });
+  if (endSignal && bind.brake) await run('end signal', async () => { for (let i = 0; i < 5; i++) { keys.tap(bind.brake.key, 300); await sleep(S(600)); } });
   return steps;
 }

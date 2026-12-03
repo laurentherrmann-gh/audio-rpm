@@ -113,7 +113,39 @@ game leaves the front. Besides the recording it writes `<recording>.drive.json`:
 game's clock at its start and end (`game_time_s` in the telemetry CSV) and what it reached.
 `--no-record` drives without recording.
 
+## Cameras
+
+The game's camera key (C) goes through 7 cameras, always in this order: chase-far, bumper, bonnet,
+dash, cockpit, helmet, chase-near (`npm run probe -- cameras`: a screenshot per press until the
+picture is the first again; names checked by eye). The telemetry does not say which is on: drive-car
+tells it from a screenshot against `recordings/cameras/refs.json` (small grey pictures of each, made
+with the BMW E30 at DirtFish: the same camera a moment apart differs by 0.0004-0.0015, two cameras by
+0.017 or more), presses C to the one wanted and checks. Another car's chase views may not match those
+pictures: the script then stops rather than guess (make refs for it with the cameras probe).
+`npm run drive-car -- --car "BMW E30" --camera all` records the 7 in about 6 minutes.
+
+Do the cameras need a curve each? On the BMW E30 (all 7, 3 December 2026), no:
+
+| game rpm | chase-far | chase-near | bumper | bonnet | dash | cockpit | helmet |
+|---|---|---|---|---|---|---|---|
+| idle | 1.046 | 1.047 | 1.048 | 1.048 | – | 1.043 | 1.048 |
+| 5,500-6,000 | 0.904 | 0.901 | 0.904 | 0.896 | 0.907 | 0.901 | – |
+| 7,000-7,500 | 0.887 | 0.886 | 0.884 | 0.885 | 0.902 | 0.899 | 0.896 |
+| 8,500-9,000 | 0.886 | 0.887 | 0.887 | – | 0.884 | 0.883 | 0.884 |
+
+(sound ÷ game rpm, median where the revs hold steady; the middle half of each spans about ±0.01.)
+The curve is the car's, not the camera's: within 0.02 everywhere, the inside cameras at most 0.015
+higher around 6,500-7,500. What differs is which tone the detectors follow: with the revs steady they
+read double 1-4% of the time on chase-far, chase-near and bumper, 14% on bonnet, 21-24% on dash,
+cockpit and helmet. So two groups for the tone map: **outside** (chase-far, chase-near, bumper) and
+**inside** (bonnet, dash, cockpit, helmet), and one curve per car. Per car, one camera of each group
+(chase-far and cockpit) should be enough: about 1.5 minutes instead of 6. One car so far: check on
+another before relying on it.
+
+The holds are looser on the inside cameras (±160-260 rpm against ±115-140): the game sends fewer
+packets there (about 59 a second against 76: it draws more), so the throttle is corrected less often.
+
 ## Next
 
-Run Tier A on the BMW E30 (each camera), learn the curve from it, then the menu loop, then the curve
-per car in the page.
+Learn the curve per car from these recordings and use it in the page; check the camera groups on a
+second car; then the menu loop (picking cars).

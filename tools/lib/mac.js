@@ -1,7 +1,7 @@
 // The Mac side of driving the game: keys sent to the app in front, and the text on the screen.
 // Two small Swift programs (tools/mac/*.swift), compiled here on first use into tools/mac/bin/.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEYCODES } from './drive.js';
@@ -83,6 +83,67 @@ export async function bringToFront(keys, pid, timeout = 5000) {
     await new Promise(res => setTimeout(res, 100));
   }
   return false;
+}
+
+/**
+ * Bring the game (dirtrally2.exe) to the front and get it running: it comes back paused, and Enter
+ * (Resume) is pressed while its clock stays stopped, twice at most. Returns the app that was in front
+ * before (to put back with bringToFront), or null when the game is not running.
+ */
+export async function focusGame(keys, tele, log = () => {}) {
+  const game = findApp(/dirtrally2\.exe/i);
+  if (!game) return null;
+  const previous = await keys.front();
+  if (!(await bringToFront(keys, game))) throw new Error('could not bring the game to the front');
+  for (let tries = 0; tries < 3 && !tele.live(); tries++) {
+    for (let i = 0; i < 15 && !tele.live(); i++) await new Promise(res => setTimeout(res, 100));
+    if (tele.live() || tries === 2) break;
+    log('The game is paused: Enter to resume.');
+    keys.tap('Return', 100);
+    await new Promise(res => setTimeout(res, 1000));
+  }
+  return previous;
+}
+
+/** A screenshot of the main display, kept as `file` (PNG); returns its small grey copy (smallGrey). */
+export function screenshot(file, w = 64, h = 36) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const shot = spawnSync('screencapture', ['-x', '-t', 'png', file], { encoding: 'utf8' });
+  if (shot.status !== 0) throw new Error(`screencapture: ${shot.stderr || shot.error?.message}`);
+  return smallGrey(file, w, h);
+}
+
+/** A small grey copy of a picture (`w` × `h`, values 0..1) to compare pictures with (sips makes it a BMP, read here). */
+export function smallGrey(file, w = 64, h = 36) {
+  const small = path.join(BIN, `small-${process.pid}.bmp`);
+  mkdirSync(BIN, { recursive: true });
+  const r = spawnSync('sips', ['-s', 'format', 'bmp', '-z', String(h), String(w), file, '--out', small], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`sips: ${r.stderr}`);
+  const b = readFileSync(small);
+  unlinkSync(small);
+  const off = b.readUInt32LE(10), bw = b.readInt32LE(18), bhRaw = b.readInt32LE(22), bpp = b.readUInt16LE(28) / 8;
+  const bh = Math.abs(bhRaw), row = Math.ceil((bw * bpp) / 4) * 4, grey = new Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const o = off + (bhRaw > 0 ? bh - 1 - y : y) * row + x * bpp;
+    grey[y * bw + x] = Number(((0.114 * b[o] + 0.587 * b[o + 1] + 0.299 * b[o + 2]) / 255).toFixed(4));
+  }
+  return grey;
+}
+
+/**
+ * Which camera a picture shows: the nearest of `refs` ({ name: smallGrey }), with its distance and the
+ * second nearest's (a match is clear when the nearest is much nearer).
+ */
+export function whichCamera(grey, refs) {
+  const d = Object.entries(refs).map(([name, ref]) => ({ name, d: pictureDistance(grey, ref) })).sort((a, b) => a.d - b.d);
+  return { name: d[0]?.name ?? null, d: d[0]?.d ?? Infinity, next: d[1]?.d ?? Infinity };
+}
+
+/** How different two small screenshots are: mean absolute difference, 0 (same) .. 1. */
+export function pictureDistance(a, b) {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
+  return d / a.length;
 }
 
 /**

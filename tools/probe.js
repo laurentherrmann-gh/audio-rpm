@@ -105,7 +105,49 @@ if (what === 'keys') {
   keys.close(); tele.close();
   const good = rows.filter(r => r.within150 >= 0.7).length;
   console.log(`\n${good} of ${rows.length} holds within ±150 rpm at least 70% of the time${good === rows.length ? ': steady enough to map the sound curve (the recording pairs the sound with the game\'s rpm at each moment, not with the target).' : '. Send this to Claude.'}`);
+} else if (what === 'cameras') {
+  // Which cameras the camera key goes through: the game brought to the front, a screenshot per press
+  // (recordings/cameras/), until the picture is the first one again. The telemetry does not say.
+  const b = existsSync(BINDINGS) ? JSON.parse(readFileSync(BINDINGS, 'utf8')) : {};
+  const camKey = b.camera?.key ?? 'C', presses = Number(opt('presses', 12)), settle = Number(opt('settle', 1200));
+  const tele = await telemetry(), keys = await openKeys();
+  const { focusGame, bringToFront, gameInFront, screenshot, pictureDistance } = await import('./lib/mac.js');
+  const dir = path.join(ROOT, 'recordings', 'cameras');
+  let previous = null;
+  try {
+    previous = await focusGame(keys, tele, s => console.log(s));
+    if (!previous) throw new Error('the game (dirtrally2.exe) is not running');
+    if (!tele.live()) throw new Error('the game does not run (still paused?)');
+    const guard = await gameInFront(keys);
+    await sleep(800);
+    const shots = [screenshot(path.join(dir, 'cam-00.png'))];
+    await sleep(settle);
+    const still = pictureDistance(shots[0], screenshot(path.join(dir, 'cam-00-again.png')));
+    for (let i = 1; i <= presses; i++) {
+      await guard();
+      keys.tap(camKey, 90);
+      await sleep(settle);
+      shots.push(screenshot(path.join(dir, `cam-${String(i).padStart(2, '0')}.png`)));
+    }
+    const d0 = shots.map(s => pictureDistance(s, shots[0])), same = Math.max(0.01, 2.5 * still);
+    const n = d0.findIndex((d, i) => i > 0 && d <= same);
+    // back to the camera it started on
+    const back = n > 0 ? (n - (presses % n)) % n : 0;
+    for (let i = 0; i < back; i++) { keys.tap(camKey, 90); await sleep(400); }
+    console.log(`\nThe same camera, a moment apart: ${still.toFixed(4)} (pictures closer than ${same.toFixed(4)} are taken as the same camera).`);
+    for (let i = 0; i < shots.length; i++) {
+      const near = shots.map((s, j) => [j, pictureDistance(shots[i], s)]).filter(([j, d]) => j < i && d <= same).map(([j]) => j);
+      console.log(`  cam-${String(i).padStart(2, '0')}.png  ${i ? `${i} press${i > 1 ? 'es' : ''}` : 'start    '}  from the first ${d0[i].toFixed(4)}${near.length ? `  = cam-${String(near[0]).padStart(2, '0')}` : ''}`);
+    }
+    console.log(n > 0 ? `\n${n} cameras: the picture is the first one again after ${n} presses (pressed ${back} more to come back to it).` : `\nNo picture matched the first in ${presses} presses: more cameras, or pictures that move (see ${path.relative(ROOT, dir)}).`);
+    console.log(`Screenshots in ${path.relative(ROOT, dir)}/.`);
+  } catch (e) { console.error(`Stopped: ${e.message}`); }
+  finally {
+    keys.releaseAll();
+    if (previous) await bringToFront(keys, previous.pid).catch(() => {});
+    keys.close(); tele.close();
+  }
 } else {
-  console.log('npm run probe -- keys | text | revs   (see the top of tools/probe.js)');
+  console.log('npm run probe -- keys | text | revs | cameras   (see the top of tools/probe.js)');
 }
 process.exit(0);
