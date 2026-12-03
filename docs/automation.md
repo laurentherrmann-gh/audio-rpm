@@ -168,10 +168,21 @@ The car is told from the screen by matching OCR's maker and model to `samples/dr
 Mini Cooper S against Cooper SX1 is the closest call (0.61 against 0.57), which the telemetry
 (idle, max rpm, gears) settles once the car is out.
 
+**The catalogue** (`npm run probe -- catalogue`, `tools/lib/menus.js`): from the main menu into Free
+Roam's vehicle select and through all its cars, reading each, then back; nothing driven, about 1.5
+minutes. Where it is comes from the screen only: the screen by its title (MAIN MENU, CONDITIONS
+SELECT, VEHICLE SELECT, …; the pause menu before the service area, which it names), the lit tile by
+its subtitle, then one key at a time to FREE ROAM, checked after each. Loading screens take more than
+10 s (30 allowed). It only brings the game to the front: the drive's "Enter to resume" would pick a
+tile here. On "Exit game?" it presses Escape, never Return. First run (3 December 2026): 52 cars
+(`recordings/cars-in-game.json`, in their order), all matched to `samples/dr2-cars.json`, 44 by their
+exact letters (accents folded) and 8 by a clear margin. The 30 others of the list are not offered in
+this game's Free Roam (DLC: the 2019 rallycross cars, Imprezas and Focuses of the 2000s, …). Renault
+Megane RS RX against its 2019 version is the one to check from the telemetry.
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
-66-92% against the game's rpm instead of 20-36%. Next: a catalogue run (into vehicle select, read the
-52 cars' names and places, back out, nothing driven), then the menu loop (each car: pick it, check it
+66-92% against the game's rpm instead of 20-36%. Next: the menu loop (each car: pick it, check it
 from the telemetry, Tier A outside and inside, back), then check the curve and the camera groups on
 the second car.

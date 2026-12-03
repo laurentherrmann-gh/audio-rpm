@@ -147,7 +147,55 @@ if (what === 'keys') {
     if (previous) await bringToFront(keys, previous.pid).catch(() => {});
     keys.close(); tele.close();
   }
+} else if (what === 'catalogue') {
+  // The cars this game offers, in the order of vehicle select: from the main menu (Freeplay tab) into
+  // FREE ROAM's vehicle select, Right through every car reading its name (OCR), matched to
+  // samples/dr2-cars.json; back to the main menu. Nothing is driven. Writes recordings/cars-in-game.json.
+  const { Keys, findApp, bringToFront, gameInFront, screenText } = await import('./lib/mac.js');
+  const { Menus, matchCar } = await import('./lib/menus.js');
+  const names = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2-cars.json'), 'utf8')).cars.map(c => c.car);
+  const keys = await openKeys(), game = findApp(/dirtrally2\.exe/i);
+  if (!game) { console.error('The game (dirtrally2.exe) is not running.'); keys.close(); process.exit(1); }
+  const previous = await keys.front(), shot = path.join(ROOT, 'recordings', 'menus', 'now.png');
+  const out = [];
+  try {
+    // only to the front: no Enter to resume (in the menus it would pick a tile)
+    if (!(await bringToFront(keys, game))) throw new Error('could not bring the game to the front');
+    await sleep(1200);
+    const guard = await gameInFront(keys);
+    const menus = new Menus({ keys, guard, read: () => screenText(shot), log: s => console.log(s) });
+    await menus.toVehicleSelect();
+    let v = menus.vehicle();
+    if (!v.of) throw new Error(`vehicle select, but no "NN / NN" read (read: ${v.name})`);
+    console.log(`vehicle select: ${v.of} cars, starting at ${v.at}\n`);
+    const seen = new Set();
+    while (!seen.has(v.at)) {
+      seen.add(v.at);
+      const m = matchCar(v.name, names);
+      out.push({ at: v.at, read: v.name, car: m.car, score: Number(m.score.toFixed(2)), runnerUp: m.runnerUp, next: Number(m.next.toFixed(2)) });
+      console.log(`${String(v.at).padStart(3)} / ${v.of}  ${v.name.padEnd(34)} → ${m.car} (${m.score.toFixed(2)}${m.next > m.score - 0.1 ? `, ${m.runnerUp} ${m.next.toFixed(2)}` : ''})`);
+      const was = v.at;
+      await menus.press('Right');
+      v = menus.vehicle();
+      for (let i = 0; i < 3 && (v.at === was || !v.at); i++) { await sleep(500); v = menus.vehicle(); }
+      if (!v.at) throw new Error('lost the place in the list');
+    }
+    await menus.backToMain();
+    console.log('\nback on the main menu');
+  } catch (e) { console.error(`Stopped: ${e.message}`); }
+  finally {
+    keys.releaseAll();
+    await bringToFront(keys, previous.pid).catch(() => {});
+    keys.close();
+  }
+  if (out.length) {
+    out.sort((a, b) => a.at - b.at);
+    const file = path.join(ROOT, 'recordings', 'cars-in-game.json');
+    writeFileSync(file, JSON.stringify({ made: new Date().toISOString(), cars: out }, null, 1) + '\n');
+    const unsure = out.filter(c => c.score < 0.45 || c.next > c.score - 0.1), twice = out.filter((c, i) => out.findIndex(d => d.car === c.car) !== i);
+    console.log(`${out.length} cars in ${path.relative(ROOT, file)}. Unsure: ${unsure.length ? unsure.map(c => `${c.at} (${c.read})`).join(', ') : 'none'}. Matched twice: ${twice.length ? twice.map(c => c.car).join(', ') : 'none'}.`);
+  }
 } else {
-  console.log('npm run probe -- keys | text | revs | cameras   (see the top of tools/probe.js)');
+  console.log('npm run probe -- keys | text | revs | cameras | catalogue   (see the top of tools/probe.js)');
 }
 process.exit(0);
