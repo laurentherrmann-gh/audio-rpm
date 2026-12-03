@@ -3,3 +3,4 @@ node_modules/
 .DS_Store
 samples/dr2/
 recordings/
+tools/mac/bin/

@@ -67,6 +67,10 @@
   clean clip's: use it to check that a change does not only work on clean sound (table in
   `docs/measurements.md`, "What a stage adds"). The real test is a recording with the game's
   telemetry: `npm run record` (PC version), scored by `npm run eval-recording`.
+- Making recordings automatically (the Mac drives the game) is in `docs/automation.md`: probes
+  (`npm run probe -- keys|text|revs`, `tools/lib/drive.js`, `tools/lib/mac.js`, Swift helpers in
+  `tools/mac/`), then standing runs per car and camera. The probes run only on the Mac, in Terminal
+  with Accessibility and Screen Recording allowed; `test/drive.test.js` tests them on a simulated game.
 - `samples/dr2-cars.json` has each car's `idle`, `redline` and `gears`: the game's own values (telemetry,
   from dr2_logger's table). The game's rpm fields are radians per second (`GAME_RPM_DIVISOR` = 30/π in
   `src/dr2-packet.js`), not rpm/10. The page sets them when a car is picked; they are display settings:

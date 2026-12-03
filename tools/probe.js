@@ -1,0 +1,101 @@
+// Probes for driving the game automatically (docs/automation.md). Run on the Mac, with the game running.
+//
+//   npm run probe -- keys    which keys the game answers to (throttle, brake, steering, gears), found
+//                            by pressing candidates and watching the telemetry; saved for the others
+//   npm run probe -- text    the text macOS reads on the screen (to find our way through the menus)
+//   npm run probe -- revs    hold the revs at 2,000, 3,000… with a pulsed throttle key, standing in
+//                            neutral: how steady can a keyboard hold them?
+//
+//   --port N        the game's telemetry port (20777). To record at the same time, run
+//                   npm run record -- … --forward 127.0.0.1:20778 and give the probe --port 20778
+//   --wait S        seconds to switch to the game before it starts (5)
+//   --targets LIST  rpm for `revs` (default: every thousand from 2,000 to 80% of the car's max)
+//
+// Needs, once: Terminal allowed in System Settings → Privacy & Security → Accessibility (keys) and
+// Screen & System Audio Recording (text). The game must be in front while a probe runs: the game
+// pauses when it is not, and the keys go to whatever is in front.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Telemetry, findBindings, holdRevs, sleep, toNeutral } from './lib/drive.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2), what = argv.find(a => !a.startsWith('--') && !(argv[argv.indexOf(a) - 1] || '').startsWith('--'));
+const opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
+const BINDINGS = path.join(ROOT, 'recordings', 'keys.json');
+
+async function countdown() {
+  const s = Number(opt('wait', 5));
+  process.stdout.write(`Switch to the game now: `);
+  for (let i = s; i > 0; i--) { process.stdout.write(`${i} `); await sleep(1000); }
+  console.log('');
+}
+
+async function telemetry() {
+  const tele = new Telemetry(), port = Number(opt('port', 20777));
+  try { await tele.listen(port); } catch (e) {
+    console.error(`UDP port ${port}: ${e.message}${e.code === 'EADDRINUSE' ? ' (npm run listen or npm run record holds it: stop it, or record with --forward 127.0.0.1:20778 and give this --port 20778)' : ''}`);
+    process.exit(1);
+  }
+  return tele;
+}
+
+async function openKeys() {
+  const { Keys } = await import('./lib/mac.js');
+  const keys = await Keys.open();
+  if (!keys.trusted) {
+    console.error('macOS does not let this Terminal send keys. System Settings → Privacy & Security → Accessibility: switch Terminal on (add it with + if it is not listed), then quit and reopen Terminal.');
+    keys.close();
+    process.exit(1);
+  }
+  return keys;
+}
+
+if (what === 'keys') {
+  const tele = await telemetry(), keys = await openKeys();
+  console.log('Put a car on a stage or in Test Drive, standing still. The probe presses keys and watches the telemetry; the car will rev, steer and change gear.');
+  await countdown();
+  await sleep(500);
+  if (!tele.live()) { console.error('No running game on the telemetry: is the game in front, out of the pause menu, with the udp line set?'); keys.close(); tele.close(); process.exit(1); }
+  const found = await findBindings({ keys, tele, log: s => console.log(s) });
+  keys.close(); tele.close();
+  mkdirSync(path.dirname(BINDINGS), { recursive: true });
+  writeFileSync(BINDINGS, JSON.stringify(found, null, 1) + '\n');
+  console.log('\nFound:');
+  for (const [k, v] of Object.entries(found)) console.log(`  ${k.padEnd(10)} ${v ? v.key : 'NONE of the keys tried: say which key the game uses (Options → Controls → keyboard)'}`);
+  console.log(`Saved to ${path.relative(ROOT, BINDINGS)}.`);
+} else if (what === 'text') {
+  const { screenText } = await import('./lib/mac.js');
+  console.log('Show the menu to read (the main menu, or the car list).');
+  await countdown();
+  const shot = path.join(ROOT, 'recordings', 'probe-screen.png'), lines = screenText(shot);
+  if (!lines.length) console.log('No text read. If the screenshot is your desktop without the game, or black: System Settings → Privacy & Security → Screen & System Audio Recording, switch Terminal on, then reopen it.');
+  for (const l of lines) console.log(`${(l.y * 100).toFixed(0).padStart(3)}% down ${(l.x * 100).toFixed(0).padStart(3)}% across  ${l.text}  (${(l.conf * 100).toFixed(0)}%)`);
+  console.log(`\n${lines.length} pieces of text. Screenshot kept as ${path.relative(ROOT, shot)}.`);
+} else if (what === 'revs') {
+  if (!existsSync(BINDINGS)) { console.error('Run npm run probe -- keys first: this needs the throttle and gear keys.'); process.exit(1); }
+  const b = JSON.parse(readFileSync(BINDINGS, 'utf8'));
+  if (!b.throttle || !b.gearDown) { console.error('The throttle or gear-down key was not found by the keys probe.'); process.exit(1); }
+  const tele = await telemetry(), keys = await openKeys();
+  console.log('Put the car in Test Drive (or at a stage start), standing still. It will shift to neutral and rev.');
+  await countdown();
+  await sleep(500);
+  if (!tele.live()) { console.error('No running game on the telemetry.'); keys.close(); tele.close(); process.exit(1); }
+  if (!(await toNeutral({ keys, tele, gearDown: b.gearDown.key }))) console.log(`Could not reach neutral (gear ${tele.latest.gear}): revving anyway.`);
+  const max = tele.latest.maxRpm, targets = opt('targets') ? opt('targets').split(',').map(Number) : [];
+  if (!targets.length) for (let r = 2000; r <= 0.8 * max; r += 1000) targets.push(r);
+  console.log(`Car: idle ${Math.round(tele.latest.idleRpm)}, max ${Math.round(max)} rpm. Holding ${targets.join(', ')} rpm, 4 s each.\n`);
+  const rows = [];
+  for (const target of targets) {
+    const r = await holdRevs({ keys, tele, throttle: b.throttle.key, target });
+    rows.push(r);
+    console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±3% ${(100 * r.within3).toFixed(0)}% of the time`);
+    await sleep(1500);
+  }
+  keys.close(); tele.close();
+  const good = rows.filter(r => r.within3 >= 0.8).length;
+  console.log(`\n${good} of ${rows.length} holds within ±3% at least 80% of the time${good === rows.length ? ': steady enough to map the sound curve.' : '. Send this to Claude.'}`);
+} else {
+  console.log('npm run probe -- keys | text | revs   (see the top of tools/probe.js)');
+}
+process.exit(0);

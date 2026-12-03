@@ -24,7 +24,8 @@
     "eval-shifts": "node tools/eval-shifts.js",
     "reference-rpm": "node tools/reference-rpm.js",
     "record": "node tools/record.js",
-    "eval-recording": "node tools/eval-recording.js"
+    "eval-recording": "node tools/eval-recording.js",
+    "probe": "node tools/probe.js"
   },
   "dependencies": {
     "pitch-detection": "^1.0.0",

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Telemetry, findBindings, holdRevs, toNeutral } from '../tools/lib/drive.js';
+
+/**
+ * A stand-in for the game: keys go in, packets come out 60 times a second. A keyboard throttle
+ * ramps (as games do with keys), the revs follow it with some lag, the gearbox steps on taps.
+ */
+function fakeGame({ bind = { throttle: 'W', brake: 'S', left: 'A', right: 'D', up: 'E', down: 'Q' }, idle = 1100, max = 8900 } = {}) {
+  const tele = new Telemetry(), held = new Set();
+  const s = { time: 0, rpm: idle, throttle: 0, brake: 0, steer: 0, gear: 1, maxGears: 6, idleRpm: idle, maxRpm: max, speed: 0 };
+  const keys = {
+    down: k => held.add(k), up: k => held.delete(k),
+    tap: k => { if (k === bind.up) s.gear = Math.min(6, s.gear + 1); if (k === bind.down) s.gear = Math.max(0, s.gear - 1); },
+  };
+  const dt = 1 / 60, timer = setInterval(() => {
+    s.time += dt;
+    const ramp = (v, on) => Math.max(0, Math.min(1, v + (on ? 6 : -8) * dt));
+    s.throttle = ramp(s.throttle, held.has(bind.throttle));
+    s.brake = ramp(s.brake, held.has(bind.brake));
+    s.steer = Math.max(-1, Math.min(1, s.steer + ((held.has(bind.right) ? 1 : 0) - (held.has(bind.left) ? 1 : 0)) * 4 * dt - s.steer * 2 * dt));
+    // in neutral the engine spins up fast and falls back fast; in gear it does not move, standing
+    const free = s.gear === 0 ? 1 : 0.05;
+    s.rpm += dt * free * (s.throttle * 30000 - (s.rpm - idle) * 3);
+    s.rpm = Math.max(idle, Math.min(max * 1.02, s.rpm));
+    tele.push({ ...s });
+  }, 1000 / 60);
+  return { tele, keys, stop: () => clearInterval(timer) };
+}
+
+test('the keys the game answers to are found from the telemetry, whatever they are', async () => {
+  const g = fakeGame({ bind: { throttle: 'W', brake: 'S', left: 'A', right: 'D', up: 'E', down: 'Q' } });
+  await new Promise(r => setTimeout(r, 1200));
+  try {
+    const found = await findBindings({ keys: g.keys, tele: g.tele });
+    assert.deepEqual(Object.fromEntries(Object.entries(found).map(([k, v]) => [k, v?.key ?? null])),
+      { throttle: 'W', brake: 'S', steerLeft: 'A', steerRight: 'D', gearUp: 'E', gearDown: 'Q' });
+    assert.ok(found.steerLeft.sign === -found.steerRight.sign, 'and which way each steers');
+  } finally { g.stop(); }
+});
+
+test('a pulsed on/off throttle holds the revs steady in neutral', async () => {
+  const g = fakeGame();
+  await new Promise(r => setTimeout(r, 1200));
+  try {
+    assert.ok(await toNeutral({ keys: g.keys, tele: g.tele, gearDown: 'Q' }));
+    for (const target of [3000, 6000]) {
+      const r = await holdRevs({ keys: g.keys, tele: g.tele, throttle: 'W', target, seconds: 2.5 });
+      assert.ok(r.within3 >= 0.8, `${target}: within ±3% ${(100 * r.within3).toFixed(0)}% of the time, mean ${Math.round(r.mean)} ± ${Math.round(r.sd)}`);
+    }
+  } finally { g.stop(); }
+});
+
+test('a game that is not running (no packets, or its clock stopped) is said so, not driven blind', async () => {
+  const tele = new Telemetry();
+  await assert.rejects(findBindings({ keys: { down() {}, up() {}, tap() {} }, tele }), /not sending, or is paused/);
+});
