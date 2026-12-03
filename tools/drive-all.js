@@ -12,6 +12,9 @@
 //   --cameras LIST   cameras to record per car (chase-far,cockpit: one outside, one inside; the curve is
 //                    the car's, the tone maps split outside/inside: docs/automation.md, "Cameras")
 //   --port N         the game's telemetry port (20777); the recorder gets the packets on N+1
+//   --lead S         how far ahead the rev holding reads the revs (0.06 s; more for an engine that
+//                    revs fast, like the Speedcar Xtrem's)
+//   --pulse MS       hold the revs with taps of MS, not by holding the key (an engine that revs fast)
 //
 // Needs recordings/keys.json (keys, cameras' order), recordings/cars-in-game.json (npm run probe --
 // catalogue) and recordings/cameras/refs.json (npm run probe -- cameras). A car's camera pictures are
@@ -107,9 +110,10 @@ try {
         throw new Error(`the game's car has idle ${entry.game.idle}, max ${entry.game.max}, ${entry.game.gears} gears; ${car.car} has ${car.spec.idle}, ${car.spec.redline}, ${car.spec.gears}: not this car`);
       }
       // the cameras: this car's pictures if seen before, else found from one turn of the cycle
-      let refs = cameraRefs(car.key), now;
-      if (refs.file.endsWith(`${car.key}.json`)) now = cameraNow(refs.refs);
-      else {
+      let refs = cameraRefs(car.key), now = null;
+      // this car's pictures from an earlier run, if they still match clearly (the game's light changes)
+      if (refs.file.endsWith(`${car.key}.json`)) { try { now = cameraNow(refs.refs); } catch (e) { say(`${e.message}: the turn of the cameras again`); refs = cameraRefs(null); } }
+      if (!now) {
         const found = await findCameraCycle({ cycle, refs: refs.refs, shoot: () => mac.screenshot(shotFile), press: pressCamera, settle: 350, pictureDistance: (a, b) => mac.shapeDistance(a, b) });
         say(`camera now ${found.now}: by the references' order ${found.d.toFixed(3)} (next order ${found.second.toFixed(3)}), by the most alike pair ${found.byPair} (${found.pair.d.toFixed(3)}, next pair ${found.pair.next.toFixed(3)})`);
         // the turn's pictures, in the order taken, kept whatever comes of them (to study a failure without the game)
@@ -128,7 +132,7 @@ try {
         say(`${camera}: recording`);
         const rec = await startRecorder({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
         let steps = [], stepError = null;
-        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
+        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
         keys.releaseAll();
         const base = await rec.stop();
         if (base) {

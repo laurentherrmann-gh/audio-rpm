@@ -138,9 +138,12 @@ export async function toNeutral({ keys, tele, gearDown, tries = 8 }) {
  *   over the last `judge` share of the hold: mean rpm, share of packets within ±3% and within ±150 rpm
  *   of the target, spread (around the target for a sweep)
  */
-export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band = 0.01, lead = 0.06, judge = 0.6, trim = 0, learn = 2 }) {
+// pulse (ms): instead of holding the key down until the revs pass the target, taps of that length,
+// one at a time while below it (an engine that revs fast, like the Speedcar Xtrem's, overshoots the
+// whole width of a held key)
+export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band = 0.01, lead = 0.06, judge = 0.6, trim = 0, learn = 2, pulse = 0 }) {
   const at = typeof target === 'function' ? target : () => target;
-  let pressed = false, prev = null, reached = false;
+  let pressed = false, prev = null, reached = false, lastTap = -Infinity;
   const seen = [], t0 = performance.now() / 1000;
   const stop = tele.onPacket((p, w) => {
     const dt = prev && w > prev.w ? w - prev.w : 0;
@@ -150,7 +153,9 @@ export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band
     if (p.rpm >= T) reached = true;
     if (reached) trim = Math.max(-0.2 * T, Math.min(0.2 * T, trim + learn * dt * (p.rpm - T)));
     const aim = T - trim, ahead = p.rpm + slope * lead;
-    if (!pressed && ahead < aim * (1 - band)) { keys.down(throttle); pressed = true; }
+    if (pulse) {
+      if (ahead < aim * (1 - band) && w - lastTap > (2 * pulse) / 1000) { keys.tap(throttle, pulse); lastTap = w; }
+    } else if (!pressed && ahead < aim * (1 - band)) { keys.down(throttle); pressed = true; }
     else if (pressed && ahead > aim * (1 + band)) { keys.up(throttle); pressed = false; }
     seen.push({ t: w - t0, rpm: p.rpm, T });
   });
@@ -195,7 +200,7 @@ export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
  * telemetry), and what it reached.
  * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
  */
-export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1, endSignal = true }) {
+export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1, endSignal = true, lead = 0.06, pulse = 0 }) {
   const throttle = bind.throttle.key, steps = [], S = s => s * scale;
   const run = async (step, fn) => {
     await guard();
@@ -212,7 +217,7 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
   log(`idle ${Math.round(steps.at(-1).mean)} rpm`);
   let trim = 0;
   const hold = async (step, target, seconds, rest = 0) => {
-    const r = await run(step, () => holdRevs({ keys, tele, throttle, target, seconds: S(seconds), trim }));
+    const r = await run(step, () => holdRevs({ keys, tele, throttle, target, seconds: S(seconds), trim, lead, pulse }));
     trim = r.trim;
     if (rest) await sleep(S(rest * 1000));
     return r;

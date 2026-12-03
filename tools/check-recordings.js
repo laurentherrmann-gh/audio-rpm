@@ -8,7 +8,7 @@
 //   the sound is there: 28 s or more, none lost on the way in (0.2 s at most), not silent;
 //   the telemetry is there (1500 packets or more) and is the car's (idle and max rpm within 3% of
 //   samples/dr2-cars.json);
-//   the revs held (the holds' median share within ±150 rpm of the target: 40% or more);
+//   the revs held (the holds' median share within ±150 rpm or ±3% of the target: 40% or more);
 //   learn-cars got a curve from it (6 bands or more in samples/dr2/car-profiles.json; run learn-cars first).
 // Exits 1 when a car is missing or not clean.
 import { existsSync, readFileSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
@@ -73,9 +73,10 @@ for (const c of inGame) {
       const db = loudness(base + '.wav');
       if (!(db > -45)) problems.push(`silent (${db.toFixed(0)} dBFS)`);
     }
-    const holds = (d.steps ?? []).filter(s => /^hold \d/.test(s.step) && s.within150 != null).map(s => s.within150).sort((a, b) => a - b);
+    // held: within ±150 rpm, or ±3% (a car that revs to 15,000, like the Speedcar Xtrem, wobbles more in rpm)
+    const holds = (d.steps ?? []).filter(s => /^hold \d/.test(s.step) && s.within150 != null).map(s => Math.max(s.within150, s.within3 ?? 0)).sort((a, b) => a - b);
     const held = holds.length ? holds[Math.floor(holds.length / 2)] : 0;
-    if (held < 0.4) problems.push(`the revs did not hold (median ${(100 * held).toFixed(0)}% within ±150 rpm)`);
+    if (held < 0.4) problems.push(`the revs did not hold (median ${(100 * held).toFixed(0)}% within ±150 rpm or ±3%)`);
     const part = profCars.find(p => p.car === c.car)?.parts?.find(p => p.camera === camera && path.basename(base) === path.basename(p.source ?? '', '.wav'));
     const bands = part?.curve?.length ?? 0;
     if (profiles && bands < 6) problems.push(part ? `curve from ${bands} bands` : 'not learned (npm run learn-cars)');

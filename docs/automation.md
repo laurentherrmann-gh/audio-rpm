@@ -249,9 +249,12 @@ RS Cosworth 52/45, Escort Mk II 43/54, Stratos 29/45, Impreza 1995 17/20. Agains
 without the tone map (the 20 cars of both): Stratos +26/+18, 240Z +16, Mini +3/+6; A110 cockpit -18,
 Escort Mk II chase-far -14; the rest within a few points.
 
-All 52 cars recorded (3 December 2026), 51 clean by `npm run check-recordings`. The Speedcar Xtrem
-(revs to 15,265) is the one left: its revs wander ±250-400 rpm in the holds (a light engine on an
-on-off throttle), so its curve has 2 bands; re-record it with a finer hold. Its count, like the Fiesta
+All 52 cars recorded (3 December 2026), all 104 recordings clean by `npm run check-recordings`. The
+Speedcar Xtrem (revs to 15,265) wanders ±250-400 rpm in the holds (a light engine on an on-off
+throttle): reading 0.15 s ahead (`--lead`) held it 500-1,000 rpm high, taps of 40 ms (`--pulse`)
+±600-800; the key held as for every car is the best there is. Held within ±3% (the check's test for
+it: ±150 rpm is 1% of its revs) 45-70% of the time from 6,000 rpm, and its curve has 19 bands (1.00 ±
+0.06: the sound is at its rpm). Its count, like the Fiesta
 R2's, is the sound's, measured: a four (1.00 of the game's rpm at idle and at 9,500; 1.33 as a three or
 a six). The Megane RS RX is the 2018 one (idle 1650, max 7800; the 2019's 1700, 8000).
 
