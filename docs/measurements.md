@@ -897,6 +897,14 @@ npm run learn-cars -- --file ~/Downloads/audio-rpm-car20-….wav   # add a recor
 npm run eval-cars -- --file some-recording.wav         # what is recognised in a recording, second by second
 ```
 
+**On the drive-all recordings** (the 52 cars of the game, chase-far and cockpit), each recognised with
+its car's parts from that camera left out (so from the clip and the other camera; every other car
+from all of its recordings): car right 79 of 104, wrong 14, not named 11; cylinder count right 101,
+wrong 2; named after 5.2 s (median). The wrong ones are mostly pairs that share a sound: Fiesta
+Rallycross Mk7 → Mk8 (both cameras), WRX STI NR4 ↔ RX (all four), Adam R2 ↔ 208 R2, Corsa S1600 ↔
+Polo S1600. A camera the car was not learned on is the harder case, as in the page when only one
+recording of a car exists.
+
 **How.** Shazam-style fingerprints match one exact recording, and a car in a game never plays the same
 sound twice. What a car keeps is its tone at each engine speed and load. A profile is up to 32 typical
 "snapshots" of the car's sound per recording: the level of 20 third-octave bands from 80 Hz to 8 kHz,
