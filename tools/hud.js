@@ -178,12 +178,13 @@ function compare(r, scale) {
 // —— run ——
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const wavs = args.length ? args.map(a => path.resolve(a)) : readdirSync(REC).filter(f => f.endsWith('.frames.bin')).sort().map(f => path.join(REC, f.replace(/\.frames\.bin$/, '.wav')));
-// one recording per car: the latest
-const byCar = new Map();
+// learned and measured on one chase-far recording per car (the latest); the other cameras' recordings
+// are read afterwards with what the chase-far ones taught (another car's templates, the car's scale)
+const byCar = new Map(), otherCams = [];
 for (const w of wavs) {
   if (!existsSync(w.replace(/\.wav$/, '.telemetry.bin'))) continue;
-  const car = JSON.parse(readFileSync(w.replace(/\.wav$/, '.json'), 'utf8')).car;
-  byCar.set(car, w);
+  const meta = JSON.parse(readFileSync(w.replace(/\.wav$/, '.json'), 'utf8'));
+  if (meta.camera === 'chase-far' || args.length) byCar.set(meta.car, w); else otherCams.push({ car: meta.car, camera: meta.camera, wav: w });
 }
 const found = [];
 for (const [car, w] of byCar) { const d = readRecording(w); if (d.error) console.log(`${car.padEnd(32)} ${d.error}`); else found.push(d.dial); }
@@ -210,9 +211,20 @@ for (const r of recs) {
   if (process.argv.includes('--sound')) { r.c = compare(r, r.scale); if (r.c) { const { n, err } = r.c; console.log(`${r.car.padEnd(32)} right at each moment: sound ${pct(n.sound, n.all)} (median error ${Math.round(err.sound)} rpm), dial ${pct(n.dial, n.all)} (${Math.round(err.dial)}; read ${pct(n.read, n.all)}), both ${pct(n.both, n.all)} (${Math.round(err.both)})`); } }
   rows.push(`| ${r.car} | ${Math.round(r.scale.top)} | ${pct(m.gear.ok, m.gear.n)} | ${pct(m.speed.ok, m.speed.n)} | ${Math.round(m.arc.lag * 1000)} ms, ${Math.round(m.arc.med)} / ${Math.round(m.arc.p90)} | ${Math.round(m.unsmoothed.lag * 1000)} ms, ${Math.round(m.unsmoothed.med)} / ${Math.round(m.unsmoothed.p90)} |`);
 }
+// the other cameras: inside the car the cluster is drawn over the car's own dashboard
+const camRows = [];
+for (const o of otherCams) {
+  const own = recs.find(x => x.car === o.car), r = readRecording(o.wav, common);
+  if (r.error || !own) { console.log(`${o.car}, ${o.camera}: ${r.error ?? 'no chase-far recording of this car'}`); continue; }
+  const m = measure(r, own.scale, templatesOf(recs.filter(x => x.car !== o.car).flatMap(x => x.samples)));
+  const c = process.argv.includes('--sound') ? compare(r, own.scale) : null;
+  camRows.push({ camera: o.camera, m, row: `| ${o.car} | ${o.camera} | ${pct(m.gear.ok, m.gear.n)} | ${pct(m.speed.near, m.speed.n)} | ${Math.round(m.unsmoothed.lag * 1000)} ms, ${Math.round(m.unsmoothed.med)} / ${Math.round(m.unsmoothed.p90)} |${c ? ` ${pct(c.n.dial, c.n.all)} (read ${pct(c.n.read, c.n.all)}) |` : ''}` });
+  console.log(camRows.at(-1).row);
+}
 const lagMed = median(recs.map(r => r.m.unsmoothed.lag)), arcLag = median(recs.map(r => r.m.arc.lag));
 const summary = `${recs.length} cars. Gear right ${pct(totals.gOk, totals.gN)} of the steady moments (${pct(totals.gNone, totals.gN)} not read); speed right ${pct(totals.sOk, totals.sN)} (within 1.5 km/h ${pct(totals.sNear, totals.sN)}; ${pct(totals.sNone, totals.sN)} not read). The arc ${Math.round(arcLag * 1000)} ms behind the telemetry (median of the cars), median error ${Math.round(median(recs.map(r => r.m.arc.med)))} rpm; unsmoothed ${Math.round(lagMed * 1000)} ms behind, ${Math.round(median(recs.map(r => r.m.unsmoothed.med)))} rpm.`;
-const md = `# The HUD read (npm run hud)\n\nEach car read with the digits learned on the other cars; its own dial scale. rpm: lag, then error median / p90.\n\n| car | dial top (rpm) | gear right | speed right | arc | arc unsmoothed |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${summary}\n`;
+const camTable = camRows.length ? `\n## Other cameras\n\nRead with the chase-far recordings' templates (other cars) and the car's scale.\n\n| car | camera | gear right | speed within 1.5 km/h | rpm unsmoothed |${process.argv.includes('--sound') ? ' rpm right at each moment |' : ''}\n|---|---|---|---|---|${process.argv.includes('--sound') ? '---|' : ''}\n${camRows.map(x => x.row).join('\n')}\n` : '';
+const md = `# The HUD read (npm run hud)\n\nEach car read with the digits learned on the other cars; its own dial scale. rpm: lag, then error median / p90.\n\n| car | dial top (rpm) | gear right | speed right | arc | arc unsmoothed |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${summary}\n${camTable}`;
 console.log('\n' + md);
 if (!args.length) {
   writeFileSync(MD, md);

@@ -87,7 +87,7 @@ export const DEFAULTS = Object.freeze({
   // 7,500 (Escort Mk II 91% → 59%), the limiter of cars that rev past the game's redline (DS 21 94% → 71%),
   // and the low tones of others when idle is set high (Mustang GT4 86% → 73%).
   above: 1.15, search: [560, 10350],
-  tones: true, curve: true, carKey: null, lockedIsKnown: false, firingMargin: 3, firingClear: 5, firingOver: 3, firingSwitch: 0.5, firingConfirm: 0.06, firingGap: 0.08, firingKeep: 2, firingNear: 0.25, autoCandidates: RALLY_CYLINDERS, rpmMin: 400, rpmMax: 10500, idle: 900, redline: 7500,
+  tones: true, curve: true, idleHold: { win: 0.6, lo: 0.6, hi: 1.25, share: 0.8 }, carKey: null, lockedIsKnown: false, firingMargin: 3, firingClear: 5, firingOver: 3, firingSwitch: 0.5, firingConfirm: 0.06, firingGap: 0.08, firingKeep: 2, firingNear: 0.25, autoCandidates: RALLY_CYLINDERS, rpmMin: 400, rpmMax: 10500, idle: 900, redline: 7500,
   scale: { gyro: 1, pd: 1 },
   // every: s between gyroball analyses. Its window is 171 ms: analysing it on every 5 ms chunk gave
   // the same lag and error as every 20 ms (measured), for four times the work
@@ -162,7 +162,7 @@ export class Pipeline {
 
   /** The rpm scale changed: restart the trackers, and don't take the jump for a gear shift. */
   reset() {
-    this.trackers.gyro.reset(); this.trackers.pd.reset(); this.fusion.reset(); this.path.reset(); this.shifts.clear(); this.shiftAt = -Infinity;
+    this.trackers.gyro.reset(); this.trackers.pd.reset(); this.fusion.reset(); this.path.reset(); this.shifts.clear(); this.shiftAt = -Infinity; this.idleHist = [];
     this.gyroLast = null; this.gyroSpec = null; this.firing = {};
     this.scale = (this.scale || 0) + 1; // readings taken before and after are not comparable
   }
@@ -400,7 +400,7 @@ export class Pipeline {
     if (this.cfg.combine !== 'path') { // the first way: rules, reading by reading (fusion.js)
       const fused = this.scale === scale ? this.fusion.step(tEnd, pd, gyro) : { rpm: null, source: '', coast: false };
       this.shifts.push(tEnd, fused.coast ? null : fused.rpm);
-      return { gyro, pd, fused: this.toGame(fused), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
+      return { gyro, pd, fused: this.atIdle(this.toGame(fused), tEnd), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
     }
     // One rpm: the smoothest path through the readings (path.js). Each raw reading is filed under the
     // moment it describes (the middle of its window); gyroball's only when it is a new one, and
@@ -428,7 +428,7 @@ export class Pipeline {
         if (shift) shift.t = tEnd; // reported now
       }
     }
-    return { gyro, pd, fused: this.toGame(fused), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
+    return { gyro, pd, fused: this.atIdle(this.toGame(fused), tEnd), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
   }
 
   buf(key, n, Type = Float32Array) {
@@ -553,6 +553,25 @@ export class Pipeline {
     const key = this.carKeyNow(), curve = this.cfg.curve && key ? this.curves?.[key] : null;
     if (!curve || !(fused.rpm > 0)) return fused;
     return { ...fused, sound: fused.rpm, rpm: gameRpm(curve, fused.rpm) };
+  }
+
+  /**
+   * At idle, the car's idle: when a car is known (picked or recognised: its idle is the game's) and
+   * nearly every reading of the last `win` s lies within lo..hi × its idle, the rpm is that idle. An
+   * idle's sound is uneven (the readings of the Alpine A110's scatter from 0.8 to 1.0 × its 1,600 rpm),
+   * the idle itself is not. The first reading above the band ends it: no lag on the way up. Off when
+   * cfg.idleHold is null.
+   */
+  atIdle(fused, t) {
+    const h = this.cfg.idleHold, idle = this.cfg.idle;
+    if (!h || !this.carKeyNow() || !(idle > 0)) return fused;
+    const hist = (this.idleHist ??= []);
+    hist.push({ t, rpm: fused.rpm > 0 ? fused.rpm : null });
+    while (hist.length && hist[0].t < t - h.win) hist.shift();
+    if (!(fused.rpm > 0) || fused.rpm > h.hi * idle || fused.rpm < h.lo * idle) return fused;
+    const inBand = hist.filter(x => x.rpm !== null && x.rpm >= h.lo * idle && x.rpm <= h.hi * idle).length;
+    if (hist[0].t > t - 0.9 * h.win || inBand < h.share * hist.length) return fused;
+    return { ...fused, rpm: idle, idleHeld: true };
   }
 
   /**

@@ -636,7 +636,8 @@ car to `recordings/results-recordings.md`; `--json`/`--vs` compare two runs reco
 
 | | right | chase-far | cockpit | below 4,000 rpm | above |
 |---|---|---|---|---|---|
-| **as it stands** | **70%** | 73% | 67% | 60% | 83% |
+| **as it stands** | **72%** | 75% | 69% | 64% | 83% |
+| without the idle hold | 70% | 73% | 67% | 60% | 83% |
 | tone maps learned at the game's rpm (before) | 67% | 70% | 63% | 56% | 81% |
 | no tone maps | 64% | 67% | 60% | 52% | 79% |
 | no curves | 45% | 47% | 43% | 35% | 59% |
@@ -665,6 +666,24 @@ both detectors agree), and mostly below 4,000 rpm, where the tones are a few Hz 
   65%. (The tone maps were learned on 8,192: the first is not quite fair to it, but it fell below
   4,000 rpm too.)
 - Bands where the car's recordings disagree by more than 5-12% left out of its curve: no change.
+
+**The idle hold: 70% → 72%** (14 recordings up 5 points or more, none down). An idle's sound is
+uneven: the readings of the Alpine A110's scatter from 0.8 to 1.0 × its 1,600 rpm (neither detector
+right a sixth of the time there), so the tach wandered and the car was never seen standing. The idle
+itself is known: the game's, set with the car. When a car is picked or recognised and 80% of the
+readings of the last 0.6 s lie within 0.6 to 1.25 × its idle, the rpm is the idle
+(`pipeline.atIdle`, `cfg.idleHold`); the first reading above the band ends it, so the revs going up
+are read as before, at once. Windows of 0.6 to 1 s, shares of 0.6 to 0.8 and bands up to 0.5–1.35 ×
+all score within a point; 1.5 s a point less. The clips are unchanged (92%: their reference is read
+from the sound, and they rarely idle). On the pulls (below): 64% → 69%, 17 up, none down.
+
+**Under load: the pulls.** The 52 pulls (drive-all `--pull`: from standing through every gear on
+full throttle) scored the same way with the maps and curves of the car's rev holds
+(`eval-recordings -- --pulls`): right **69%** of the steady moments (64% without the idle hold;
+below 4,000 rpm 67%, above 78%), against 75% for the same camera's rev holds. The rev holds are in
+neutral, with no load: the sound under load is close to theirs, and what the pulls add most is idle
+(half their steady moments) and the low revs after the start. Worst: Impreza 1995 (7%), Alpine A110,
+Fiesta RX Mk8, Metro 6R4.
 
 **Tone maps at the sound's rpm: 67% → 70%.** The maps learned from recordings were learned at the
 game's rpm, but the pipeline looks them up at the sound's (the combined rpm, before the curve). A car

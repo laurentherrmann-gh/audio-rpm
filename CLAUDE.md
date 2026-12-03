@@ -40,7 +40,7 @@
   and `-- --tones off --ref no-redline`, or moment by moment where they disagree), then relearn the
   tone maps (`npm run learn-cars`), which are learned from it.
 - `npm run eval-recordings` is the benchmark against the true rpm: the 104 drive-all recordings, each
-  scored with the other camera's maps and curve (70%). `npm run tune` runs grids of settings on them in
+  scored with the other camera's maps and curve (72%; `-- --pulls`: the pulls, under load, 69%). `npm run tune` runs grids of settings on them in
   parallel (relearning the maps per setting). Tools that score or learn recordings must read the car the
   page's way: the car list's `cylinders` (the sound's count) and `scale` (the Stratos and Metro 6R4s: ×2).
   Never add lag for accuracy (a later look-back reads better and is not wanted).
@@ -102,4 +102,7 @@
   for all cars (the median): a fit on one car or one frame lands a few pixels off and the digits
   fail. The HUD's speed is the driven wheels' (`samples/dr2-gearing.json` says which), smoothed like
   the arc. While the page reads the HUD, the server sends its rpm, gear and speed (`hud` messages).
+- At idle the pipeline reports the car's idle (`atIdle`, `cfg.idleHold`: a car known, 80% of the last
+  0.6 s within 0.6–1.25 × its idle; the first reading above ends it). It comes after the curve and
+  after shifts are fed: shifts and standing still read the sound.
 

@@ -7,6 +7,8 @@
 //   npm run eval-recordings -- --no-tones          without tone maps (the detectors and the curve)
 //   npm run eval-recordings -- --no-curve          without the sound → rpm curves
 //   npm run eval-recordings -- --save              also write recordings/results-recordings.md
+//   npm run eval-recordings -- --pulls          the pulls instead (drive-all --pull: under load, through
+//                                                  the gears), with the maps and curves of the rev holds
 //   npm run eval-recordings -- --json FILE         the results per recording, to compare two runs (--vs FILE)
 //
 // Fair: each recording is scored with the tone maps and curve learned from the car's OTHER camera,
@@ -24,13 +26,13 @@ const TOL = 0.06, LOW = 4000;
 
 if (isMainThread) {
   const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-  const cfg = opt('cfg') ? JSON.parse(opt('cfg')) : {}, cams = opt('cameras', 'chase-far,cockpit').split(',');
+  const pulls = argv.includes('--pulls'), cfg = opt('cfg') ? JSON.parse(opt('cfg')) : {}, cams = opt('cameras', pulls ? 'chase-far' : 'chase-far,cockpit').split(',');
   const only = opt('cars') ? opt('cars').split(',').map(s => s.trim().toLowerCase()) : null;
   // the latest Tier A recording of each car and camera
   const latest = new Map();
   for (const f of readdirSync(REC).filter(f => f.endsWith('.drive.json')).sort()) {
     let d; try { d = JSON.parse(readFileSync(path.join(REC, f), 'utf8')); } catch { continue; }
-    if (d.program !== 'tier-a' || d.error || !cams.includes(d.camera)) continue;
+    if (d.program !== (pulls ? 'pull' : 'tier-a') || d.error || !cams.includes(d.camera)) continue;
     if (only && !only.some(o => d.car.toLowerCase().includes(o))) continue;
     const wav = path.join(REC, f.replace(/\.drive\.json$/, '.wav'));
     if (existsSync(wav)) latest.set(`${d.car}|${d.camera}`, { car: d.car, camera: d.camera, wav });
@@ -39,7 +41,7 @@ if (isMainThread) {
   if (!jobs.length) { console.error('No drive-all recordings (npm run drive-all).'); process.exit(1); }
   // --curve-from all: the curve of all the car's recordings, this one included (flattering: to compare
   // ways of merging curves, not to score)
-  const flags = { tones: !argv.includes('--no-tones'), curve: !argv.includes('--no-curve'), cams, curveAll: opt('curve-from') === 'all' };
+  const flags = { tones: !argv.includes('--no-tones'), curve: !argv.includes('--no-curve'), cams, curveAll: opt('curve-from') === 'all', pulls };
   const t0 = Date.now(), results = [];
   let next = 0;
   await new Promise(done => {
@@ -93,7 +95,8 @@ if (isMainThread) {
     const listed = list.find(c => c.car === meta.car);
     meta.cylinders = listed?.cylinders ?? meta.cylinders; meta.scale = listed?.scale ?? null; // as the page: the car list's count and scale
     // the other camera's recordings (never this one, nor this camera)
-    const parts = (profiles[meta.carKey]?.parts ?? []).filter(p => p.camera && p.camera !== job.camera && flags.cams.includes(p.camera));
+    // (a pull: all the car's learned recordings but itself, rev holds of both cameras)
+    const parts = (profiles[meta.carKey]?.parts ?? []).filter(p => flags.pulls ? p.camera && p.source !== path.basename(job.wav) : p.camera && p.camera !== job.camera && flags.cams.includes(p.camera));
     const curveParts = flags.curveAll ? (profiles[meta.carKey]?.parts ?? []).filter(p => p.camera && flags.cams.includes(p.camera)) : parts;
     const maps = flags.tones ? parts.map(p => p.tones).filter(Boolean) : [], curve = flags.curve ? mergeCurves(curveParts.map(p => p.curve).filter(Boolean)) : null;
     const s = scoreRecording({ fs, samples, rows, meta, cfg, prepare: pipe => {
