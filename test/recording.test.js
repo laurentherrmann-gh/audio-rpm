@@ -88,7 +88,8 @@ test('npm run record: sound that goes missing on the way in is filled with silen
   // a stand-in for ffmpeg under load: it delivers 90% of the sound (the first real recording lost a tenth)
   const dir = mkdtempSync(path.join(tmpdir(), 'audio-rpm-gap-'));
   const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-  const lossy = `node -e "let n=0,k=0;setInterval(()=>{k++;const m=k%10===0?0:480;const b=Buffer.alloc(m*4);for(let i=0;i<m;i++,n++)b.writeFloatLE(0.2*Math.sin(2*Math.PI*200*n/48000),i*4);if(m)process.stdout.write(b)},10)"`;
+  // by the clock, not by timer ticks: Windows' timers tick every 15 ms, not 10, and the stand-in lost a third
+  const lossy = `node -e "let n=0;const s=Date.now();setInterval(()=>{const due=(Date.now()-s)*48,out=[];for(;n+480<=due;n+=480){if(n/480%10===9)continue;const b=Buffer.alloc(1920);for(let i=0;i<480;i++)b.writeFloatLE(0.2*Math.sin(2*Math.PI*200*(n+i)/48000),i*4);out.push(b)}if(out.length)process.stdout.write(Buffer.concat(out))},10)"`;
   const rec = spawn('node', ['tools/record.js', '--car', 'Ford Fiesta R5', '--camera', 'Bonnet', '--port', String(port), '--out', dir, '--seconds', '4', '--audio-cmd', lossy], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   rec.stdout.on('data', d => { out += d; });
