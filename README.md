@@ -49,6 +49,7 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 | Cylinder count from the sound | 72 of 80 cars right, 8 undecided, none wrong |
 | Car recognised from its sound | 72 of 82 right, 1 wrong, 9 not sure |
 | Gear shifts | 85% of the clean shifts found, 8% of the reported ones false: the counted gear drifts after a few shifts |
+| RPM against the game's own (PC version, telemetry; BMW E30, 7 cameras) | the game's sound is not at its rpm (11% below near the limiter): with the car's sound → rpm curve, learned from recordings, right 66-92% while the revs are steady (20-36% without). One car so far |
 | With a co-driver's voice and road noise mixed in (made up, not the game's) | RPM right 86% with the voice 6 dB and the road 10 dB under the engine; shifts 71% found, 13% false. The voice is what costs: lower the game's speech volume if the gear matters |
 
 ## Commands

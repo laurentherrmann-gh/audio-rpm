@@ -30,6 +30,7 @@ import { detectPitch } from './detectors/pd-core.js';
 import { detectCylinders } from './detectors/cylinders.js';
 import { CarMatcher, snapshotOf, carFftSize, CAR_ID } from './detectors/car-id.js';
 import { TONES, orderLevels, toneDistance } from './detectors/tones.js';
+import { gameRpm } from './detectors/curve.js';
 import { ShiftDetector } from './detectors/shifts.js';
 import { Fusion } from './fusion.js';
 import { PathTracker, PATH } from './path.js';
@@ -86,7 +87,7 @@ export const DEFAULTS = Object.freeze({
   // 7,500 (Escort Mk II 91% → 59%), the limiter of cars that rev past the game's redline (DS 21 94% → 71%),
   // and the low tones of others when idle is set high (Mustang GT4 86% → 73%).
   above: 1.15, search: [560, 10350],
-  tones: true, carKey: null, lockedIsKnown: false, firingMargin: 3, firingClear: 5, firingOver: 3, firingSwitch: 0.5, firingConfirm: 0.06, firingGap: 0.08, firingKeep: 2, firingNear: 0.25, autoCandidates: RALLY_CYLINDERS, rpmMin: 400, rpmMax: 10500, idle: 900, redline: 7500,
+  tones: true, curve: true, carKey: null, lockedIsKnown: false, firingMargin: 3, firingClear: 5, firingOver: 3, firingSwitch: 0.5, firingConfirm: 0.06, firingGap: 0.08, firingKeep: 2, firingNear: 0.25, autoCandidates: RALLY_CYLINDERS, rpmMin: 400, rpmMax: 10500, idle: 900, redline: 7500,
   scale: { gyro: 1, pd: 1 },
   // every: s between gyroball analyses. Its window is 171 ms: analysing it on every 5 ms chunk gave
   // the same lag and error as every 20 ms (measured), for four times the work
@@ -168,8 +169,11 @@ export class Pipeline {
 
   /** Car profiles ({ sigma2, cars }, from tools/cars.js), or null for none. */
   setCars(profiles) {
-    this.tones = {};
-    for (const [key, c] of Object.entries(profiles?.cars || {})) if (c.tones?.length) this.tones[key] = c.tones; // a list: one map per recording
+    this.tones = {}; this.curves = {};
+    for (const [key, c] of Object.entries(profiles?.cars || {})) {
+      if (c.tones?.length) this.tones[key] = c.tones; // a list: one map per recording
+      if (c.curve) this.curves[key] = c.curve;
+    }
     this.cars = profiles && Object.keys(profiles.cars || {}).length ? new CarMatcher(profiles) : null;
     this.forgetCar();
   }
@@ -396,7 +400,7 @@ export class Pipeline {
     if (this.cfg.combine !== 'path') { // the first way: rules, reading by reading (fusion.js)
       const fused = this.scale === scale ? this.fusion.step(tEnd, pd, gyro) : { rpm: null, source: '', coast: false };
       this.shifts.push(tEnd, fused.coast ? null : fused.rpm);
-      return { gyro, pd, fused, cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
+      return { gyro, pd, fused: this.toGame(fused), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
     }
     // One rpm: the smoothest path through the readings (path.js). Each raw reading is filed under the
     // moment it describes (the middle of its window); gyroball's only when it is a new one, and
@@ -424,7 +428,7 @@ export class Pipeline {
         if (shift) shift.t = tEnd; // reported now
       }
     }
-    return { gyro, pd, fused, cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
+    return { gyro, pd, fused: this.toGame(fused), cyl: this.cylState(), car: this.carState(), gear: this.shifts.state() };
   }
 
   buf(key, n, Type = Float32Array) {
@@ -531,10 +535,24 @@ export class Pipeline {
     return best;
   }
 
+  /** The car in use: the picked one (cfg.carKey) or the recognised one. */
+  carKeyNow() { return this.cfg.car === 'auto' ? this.cars?.state().car : this.cfg.carKey; }
+
   /** The tone maps in use (one per recording of the car): the picked car's (cfg.carKey) or the recognised car's, if any were learned. */
   toneMap() {
-    const key = this.cfg.car === 'auto' ? this.cars?.state().car : this.cfg.carKey;
+    const key = this.carKeyNow();
     return (key && this.tones?.[key]) || null;
+  }
+
+  /**
+   * The combined rpm, which follows the sound, as the game's rpm: by the car's sound → rpm curve
+   * (detectors/curve.js), when one was learned and cfg.curve is on. `sound` keeps the reading as heard.
+   * Applied last: shift detection, the cylinder count and the tone maps all work on the sound.
+   */
+  toGame(fused) {
+    const key = this.carKeyNow(), curve = this.cfg.curve && key ? this.curves?.[key] : null;
+    if (!curve || !(fused.rpm > 0)) return fused;
+    return { ...fused, sound: fused.rpm, rpm: gameRpm(curve, fused.rpm) };
   }
 
   /**

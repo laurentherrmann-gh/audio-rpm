@@ -590,6 +590,42 @@ score could be trusted:
   prints the curve, and finds the sound's delay from the shape of the two rpm curves (the 6% agreement
   it used before fails when the sound is 11% off).
 
+(Later the loss turned out to be ffmpeg's macOS input itself, 0.90 × with nothing else running and on
+the built-in microphone too: the recorder now reads the device with a Core Audio helper, 1.00 ×. See
+docs/automation.md.)
+
+## The sound → rpm curve: the tach at the game's rpm
+
+Recorded by the Mac on its own (docs/automation.md, Tier A: standing, in neutral, holds every
+thousand, sweeps, blips, the limiter), the BMW E30 on all 7 cameras. The curve is the car's, not the
+camera's (all 7 within 0.02), so `npm run learn-cars` stores each recording's bands (sound ÷ game rpm,
+median where the revs hold steady, by 500 rpm of game rpm) and `loadProfiles` merges them into one
+curve per car (`public/detectors/curve.js`: per band the median of the recordings' ratios weighted by
+their moments). The pipeline turns the combined rpm into the game's with it, last: shift detection,
+the cylinder count and the tone maps still work on the sound (`fused.sound` keeps it). The E30's:
+× 0.955 at 1,300 rpm of sound, 1.09 around 3,000-4,500, 1.12-1.14 from 5,500 to the limiter.
+
+Scored with `npm run eval-recording` against the game's own rpm, each camera with the curve learned from
+the car's *other* recordings (8 of them; a recording is never scored on what it taught). Right =
+within 6% of the game's rpm, revs steady:
+
+| camera | no curve | with the curve |
+|---|---|---|
+| chase-far | 32% | 92% |
+| chase-near | 36% | 92% |
+| bumper | 28% | 84% |
+| bonnet | 20% | 77% |
+| dash | 29% | 71% |
+| cockpit | 33% | 75% |
+| helmet | 27% | 66% |
+
+All moments (revs moving too), by camera in the same order: 85, 87, 80, 74, 67, 70, 64% (13-33% without). Without the
+curve only idle was right (the sound 5% above, within 6%); everything above 2,500 rpm was 8-12% low.
+What is left is mostly the inside cameras' scatter (their double readings, and the holds' looser revs
+there). `eval-rpm` and `eval-shifts` do not use the curve (their reference is read from the sound, and
+they give the tone maps to the pipeline directly, not through `setCars`): the E30 clip reads the same,
+combined 96%. One car so far.
+
 ## The game's own limits
 
 The game sends each car's idle rpm, max rpm and number of gears in its telemetry. Two community

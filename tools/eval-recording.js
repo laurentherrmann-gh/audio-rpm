@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readWav, replay } from './lib/audio.js';
 import { readTelemetry } from './lib/recording.js';
+import { mergeCurves } from '../public/detectors/curve.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOL = 0.06;      // rpm right: within 6%, as everywhere
@@ -189,10 +190,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (rows.length < 10) { console.error('This recording has no telemetry to score against.'); process.exit(1); }
   if (opt('cylinders') === 'auto') meta.cylinders = null;
   // the car's tone maps, if it was learned (npm run learn-cars)
-  let maps = null;
-  // (not the one learned from this very recording: that would be scoring it on what it taught)
-  try { maps = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars?.[meta.carKey]?.parts?.filter(p => p.source !== path.basename(base) + '.wav').map(p => p.tones).filter(Boolean); } catch { /* none learned */ }
-  const s = scoreRecording({ fs, samples, rows, meta, cfg: opt('cfg') ? JSON.parse(opt('cfg')) : {}, prepare: pipe => { if (maps?.length && meta.carKey) pipe.tones = { [meta.carKey]: maps }; } });
+  // and its sound → rpm curve (detectors/curve.js), from its other recordings
+  // (neither from this very recording: that would be scoring it on what it taught)
+  let maps = null, curve = null;
+  try {
+    const others = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars?.[meta.carKey]?.parts?.filter(p => p.source !== path.basename(base) + '.wav') ?? [];
+    maps = others.map(p => p.tones).filter(Boolean);
+    if (!argv.includes('--no-curve')) curve = mergeCurves(others.map(p => p.curve).filter(Boolean));
+  } catch { /* none learned */ }
+  const s = scoreRecording({ fs, samples, rows, meta, cfg: opt('cfg') ? JSON.parse(opt('cfg')) : {}, prepare: pipe => {
+    if (maps?.length && meta.carKey) pipe.tones = { [meta.carKey]: maps };
+    if (curve && meta.carKey) pipe.curves = { [meta.carKey]: curve };
+  } });
+  if (curve) console.log(`With ${meta.car}'s sound → rpm curve from its other recordings (${curve.length} points; --no-curve without).\n`);
   const lines = reportLines(path.basename(base), meta, s);
   writeFileSync(base + '.report.md', lines.join('\n') + '\n');
   console.log(lines.join('\n') + `\n\nWrote ${path.relative(ROOT, base)}.report.md. Send it to Claude (and the recording, if it is to be learned from).`);

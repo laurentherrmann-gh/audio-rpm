@@ -128,5 +128,8 @@ test('npm run learn-cars: a recording with telemetry becomes the car\'s profile 
     assert.deepEqual([part.camera, part.truth, part.source], ['Bonnet', 'telemetry', path.basename(base) + '.wav']);
     assert.ok(part.centroids.length > 0, 'the sound is learned for recognition, quiet as it is');
     assert.ok(part.tones && part.tones.n.at(-1) > 100, `a tone map from the game's rpm (${part.tones?.n.at(-1)} spectra)`);
+    // the simulated sound is at the game's rpm: its sound → rpm curve says so, band by band
+    assert.ok(part.curve?.length >= 3, `a sound → rpm curve (${JSON.stringify(part.curve)})`);
+    for (const b of part.curve) assert.ok(Math.abs(b.ratio - 1) < 0.03, `${b.lo}-${b.hi}: sound ÷ game ${b.ratio}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

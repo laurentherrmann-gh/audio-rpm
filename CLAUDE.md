@@ -71,6 +71,13 @@
   (`npm run probe -- keys|text|revs`, `tools/lib/drive.js`, `tools/lib/mac.js`, Swift helpers in
   `tools/mac/`), then standing runs per car and camera. The probes run only on the Mac, in Terminal
   with Accessibility and Screen Recording allowed; `test/drive.test.js` tests them on a simulated game.
+- A car's sound → rpm curve (`public/detectors/curve.js`): the game's sound is not at its rpm (BMW E30:
+  ×1.05 at idle, ×0.89 near the limiter, the same on every camera). Learned by `npm run learn-cars`
+  from recordings with telemetry (each part's `curve`, merged into one per car by `loadProfiles`), and
+  applied by the pipeline to the combined rpm last (`fused.sound` keeps the heard value; shifts,
+  cylinders and tone maps stay on the sound). Only through `setCars`: `eval-rpm` and `eval-shifts`,
+  whose reference is read from the sound, must not apply it. `eval-recording` scores a recording with
+  the curve from the car's other recordings (`--no-curve` without).
 - `samples/dr2-cars.json` has each car's `idle`, `redline` and `gears`: the game's own values (telemetry,
   from dr2_logger's table). The game's rpm fields are radians per second (`GAME_RPM_DIVISOR` = 30/π in
   `src/dr2-packet.js`), not rpm/10. The page sets them when a car is picked; they are display settings:

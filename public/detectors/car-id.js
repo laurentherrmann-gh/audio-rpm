@@ -11,6 +11,7 @@
 // Nothing here depends on the rpm or cylinder detectors, so recognition can give them the
 // cylinder count instead of the other way round. Pure functions and a small class: shared by the
 // pipeline (live), tools/cars.js (learning, evaluation) and the tests.
+import { mergeCurves } from './curve.js';
 import rfft from 'fourier-transform';
 
 export const CAR_ID = Object.freeze({
@@ -192,6 +193,8 @@ export function loadProfiles(file) {
       car: c.car, n: c.n, cylinders: c.cylinders ?? null, centroids, spread: spreads.reduce((a, b) => a + b, 0) / Math.max(1, spreads.length),
       // the car's tone maps (detectors/tones.js), one per recording it was learned from: each camera its own
       tones: c.parts.map(p => p.tones).filter(Boolean),
+      // its sound → rpm curve (detectors/curve.js), one for all cameras, from the recordings with telemetry
+      curve: mergeCurves(c.parts.map(p => p.curve).filter(Boolean)),
     };
   }
   return { sigma2: typicalSpread(cars), cars };

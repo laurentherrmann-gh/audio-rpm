@@ -147,5 +147,6 @@ packets there (about 59 a second against 76: it draws more), so the throttle is 
 
 ## Next
 
-Learn the curve per car from these recordings and use it in the page; check the camera groups on a
-second car; then the menu loop (picking cars).
+The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
+66-92% against the game's rpm instead of 20-36%. Next: a second car (check the curve and the camera
+groups), then the menu loop (picking cars), then every car.

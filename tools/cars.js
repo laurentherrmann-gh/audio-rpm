@@ -76,6 +76,8 @@ function carOfRecording(file) {
   if (rows.length >= 100 && car.cylinders) {
     const { fs, samples } = readWav(file), score = scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders } });
     car.delay = score.delay;
+    // the sound against the game's rpm, by band (measured without any curve: replay gets no profiles)
+    car.curve = score.curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     car.rpmAt = t => { // the telemetry's rpm at a moment of the sound, where the revs do not move too fast for a spectrum
       const u = t - score.delay;
       let lo = 0, hi = rows.length - 1;
@@ -112,8 +114,8 @@ function learnCommand() {
     }
     const tones = tonesOf(car);
     if (tones) mapped++;
-    addPart(p, car, path.basename(car.file), frames, tones, car.recording ? { camera: car.camera, truth: car.rpmAt ? 'telemetry' : 'reference' } : null);
-    if (car.recording && !files.length) console.log(`\r  ${car.car}, camera "${car.camera}": learned from ${path.basename(car.file)}${tones ? ` (tone map from the game's rpm, the sound ${Math.round((car.delay ?? 0) * 1000)} ms behind it)` : ''}${car.revs ? ` · idle ${car.revs.idle}, redline ${car.revs.redline}, ${car.revs.gears ?? '?'} gears` : ''}${car.n ? '' : ' · not in the car list: the page cannot pick it'}`);
+    addPart(p, car, path.basename(car.file), frames, tones, car.recording ? { camera: car.camera, truth: car.rpmAt ? 'telemetry' : 'reference', ...(car.curve?.length ? { curve: car.curve } : null) } : null);
+    if (car.recording && !files.length) console.log(`\r  ${car.car}, camera "${car.camera}": learned from ${path.basename(car.file)}${tones ? ` (tone map from the game's rpm, the sound ${Math.round((car.delay ?? 0) * 1000)} ms behind it)` : ''}${car.curve?.length ? ` · sound ÷ rpm ${car.curve[0].ratio.toFixed(3)} at ${car.curve[0].lo}, ${car.curve.at(-1).ratio.toFixed(3)} at ${car.curve.at(-1).lo} (${car.curve.length} bands)` : ''}${car.revs ? ` · idle ${car.revs.idle}, redline ${car.revs.redline}, ${car.revs.gears ?? '?'} gears` : ''}${car.n ? '' : ' · not in the car list: the page cannot pick it'}`);
     learned++;
     if (files.length) console.log(`  ${car.car} (${name(car.cylinders)}): learned from ${path.basename(car.file)}, ${(frames.length * CAR_ID.every).toFixed(0)} s of sound${tones ? `, tone map from ${Math.round(tones.n.at(-1) * 0.05)} s of it` : ', no tone map (the rpm could not be read from it)'}`);
     else process.stdout.write(`\r  ${learned} of ${todo.length} cars…`);
@@ -122,7 +124,7 @@ function learnCommand() {
   writeProfiles(p);
   const loaded = loadProfiles(p);
   if (!files.length) process.stdout.write('\r');
-  console.log(`Learned ${learned} recording(s), a tone map from ${mapped} of them. ${Object.keys(loaded.cars).length} car(s) known, ${Object.values(loaded.cars).filter(c => c.tones).length} with a tone map → ${path.relative(ROOT, profilesPath)}`);
+  console.log(`Learned ${learned} recording(s), a tone map from ${mapped} of them. ${Object.keys(loaded.cars).length} car(s) known, ${Object.values(loaded.cars).filter(c => c.tones).length} with a tone map, ${Object.values(loaded.cars).filter(c => c.curve).length} with a sound → rpm curve → ${path.relative(ROOT, profilesPath)}`);
   const alike = soundAlike(loaded);
   if (alike.length) console.log(`Cars that sound alike (recognition can't tell them apart): ${alike.map(a => a.join(' = ')).join('; ')}`);
   console.log('Reload the page and choose car "Auto · recognise".');
