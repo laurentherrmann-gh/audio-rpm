@@ -36,10 +36,12 @@ export const FIELD = Object.freeze({
 /**
  * @param {{time:number, rpm:number, maxRpm:number, idleRpm:number,
  *          gear?:number, maxGears?:number, speed?:number, throttle?:number}} s
- * @param {{rpmDivisor?:number}} [opts]
+ * @param {{rpmDivisor?:number, exact?:Array<{maxRpm:number, idleRpm:number, gears:number, raw:number[]}>}} [opts]
+ *   exact: the cars' own values (src/dr2-game-values.json); when max rpm, idle and gears are one car's,
+ *   its float32s go out bit for bit, as the game sends them
  * @returns {Buffer}
  */
-export function buildDr2Packet(s, { rpmDivisor = GAME_RPM_DIVISOR } = {}) {
+export function buildDr2Packet(s, { rpmDivisor = GAME_RPM_DIVISOR, exact = null } = {}) {
   const buf = Buffer.alloc(DR2_BYTES);
   const set = (field, v) => buf.writeFloatLE(Number.isFinite(v) ? v : 0, FIELD[field] * 4);
   set('time', s.time);
@@ -51,8 +53,9 @@ export function buildDr2Packet(s, { rpmDivisor = GAME_RPM_DIVISOR } = {}) {
   set('rpm', s.rpm / rpmDivisor);
   set('totalLaps', 1);
   set('trackLength', 10000);
-  set('maxRpm', s.maxRpm / rpmDivisor);
-  set('idleRpm', s.idleRpm / rpmDivisor);
+  const own = exact?.find(c => c.maxRpm === Math.round(s.maxRpm) && c.idleRpm === Math.round(s.idleRpm) && c.gears === (s.maxGears ?? 6));
+  set('maxRpm', own ? own.raw[0] : s.maxRpm / rpmDivisor);
+  set('idleRpm', own ? own.raw[1] : s.idleRpm / rpmDivisor);
   set('maxGears', s.maxGears ?? 6);
   return buf;
 }

@@ -119,7 +119,7 @@ if (isMainThread) {
   const { readWav } = await import('./lib/audio.js');
   const { readTelemetry } = await import('./lib/recording.js');
   const { learnTones } = await import('./lib/tone-learn.js');
-  const { mergeCurves } = await import('../public/detectors/curve.js');
+  const { mergeCurves, soundRpm } = await import('../public/detectors/curve.js');
   const { TONES, setTones } = await import('../public/detectors/tones.js');
   const DEFAULT_TONES = structuredClone(TONES);
   const profiles = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars;
@@ -127,11 +127,12 @@ if (isMainThread) {
   const { delays } = workerData;
   const load = wav => {
     const base = wav.replace(/\.wav$/, ''), { fs, samples } = readWav(wav), { meta, rows } = readTelemetry(base);
-    meta.cylinders = list.find(c => c.car === meta.car)?.cylinders ?? meta.cylinders;
+    const listed = list.find(c => c.car === meta.car);
+    meta.cylinders = listed?.cylinders ?? meta.cylinders; meta.scale = listed?.scale ?? null; // as the page
     return { fs, samples, meta, rows, part: profiles[meta.carKey]?.parts?.find(p => p.source === path.basename(wav)) };
   };
   // the telemetry's rpm at a moment of the sound, where the revs do not move too fast (as tools/cars.js)
-  const rpmAtOf = (rows, delay) => t => {
+  const rpmAtOf = (rows, delay, curve) => t => {
     const u = t - delay;
     let lo = 0, hi = rows.length - 1;
     if (u < rows[0].t || u > rows[hi].t) return null;
@@ -139,7 +140,7 @@ if (isMainThread) {
     const a = rows[lo], b = rows[Math.min(rows.length - 1, lo + 1)];
     if (!(a.rpm > 0) || b.t - a.t > 0.15) return null;
     const w = b.t > a.t ? (u - a.t) / (b.t - a.t) : 0, rpm = a.rpm + w * (b.rpm - a.rpm), far = rows[Math.min(rows.length - 1, lo + 6)];
-    return far.t > a.t && Math.abs(Math.log(far.rpm / a.rpm)) / (far.t - a.t) > 1.5 ? null : rpm;
+    return far.t > a.t && Math.abs(Math.log(far.rpm / a.rpm)) / (far.t - a.t) > 1.5 ? null : soundRpm(curve, rpm); // at the sound's rpm, as learn-cars
   };
   const share = (rs, f) => { const a = rs.filter(f); return a.length ? a.filter(r => r.f > 0 && Math.abs(r.f / r.tr - 1) <= TOL).length / a.length : null; };
   parentPort.on('message', job => {
@@ -154,7 +155,7 @@ if (isMainThread) {
     // each recording's tone map: learned again under this setting's TONES, else the learned one
     const maps = recs.map((r, k) => {
       if (!setting.tones) return r.part?.tones ?? null;
-      const { map, frames } = learnTones(r.samples, r.fs, r.meta.cylinders, { rpmAt: rpmAtOf(r.rows, delays[path.basename(job.wavs[k])] ?? 0.1) });
+      const { map, frames } = learnTones(r.samples, r.fs, r.meta.cylinders, { rpmAt: rpmAtOf(r.rows, delays[path.basename(job.wavs[k])] ?? 0.1, r.part?.curve) });
       return frames >= TONES.minFrames ? map : null;
     });
     const out = recs.map((r, k) => {

@@ -90,7 +90,8 @@ if (isMainThread) {
   const list = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2-cars.json'), 'utf8')).cars;
   parentPort.on('message', job => {
     const base = job.wav.replace(/\.wav$/, ''), { fs, samples } = readWav(job.wav), { meta, rows } = readTelemetry(base);
-    meta.cylinders = list.find(c => c.car === meta.car)?.cylinders ?? meta.cylinders; // as the page: the car list's
+    const listed = list.find(c => c.car === meta.car);
+    meta.cylinders = listed?.cylinders ?? meta.cylinders; meta.scale = listed?.scale ?? null; // as the page: the car list's count and scale
     // the other camera's recordings (never this one, nor this camera)
     const parts = (profiles[meta.carKey]?.parts ?? []).filter(p => p.camera && p.camera !== job.camera && flags.cams.includes(p.camera));
     const curveParts = flags.curveAll ? (profiles[meta.carKey]?.parts ?? []).filter(p => p.camera && flags.cams.includes(p.camera)) : parts;

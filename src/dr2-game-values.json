@@ -1,0 +1,525 @@
+{
+ "about": "npm run game-values: each car's max rpm and idle as the game sends them (rad/s, float32), from the recordings",
+ "cars": [
+  {
+   "car": "Alpine Renault A110 1600 S",
+   "maxRpm": 8000,
+   "idleRpm": 1600,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    167.55160522460938
+   ]
+  },
+  {
+   "car": "Aston Martin V8 Vantage GT4",
+   "maxRpm": 7000,
+   "idleRpm": 1000,
+   "gears": 6,
+   "raw": [
+    733.0382690429688,
+    104.71975708007812
+   ]
+  },
+  {
+   "car": "Audi S1 EKS RX quattro",
+   "maxRpm": 8350,
+   "idleRpm": 2000,
+   "gears": 6,
+   "raw": [
+    874.4099731445312,
+    209.43951416015625
+   ]
+  },
+  {
+   "car": "Audi Sport quattro S1 E2",
+   "maxRpm": 9000,
+   "idleRpm": 1300,
+   "gears": 5,
+   "raw": [
+    942.477783203125,
+    136.13568115234375
+   ]
+  },
+  {
+   "car": "BMW E30 M3 Evo Rally",
+   "maxRpm": 8900,
+   "idleRpm": 1100,
+   "gears": 6,
+   "raw": [
+    932.005859375,
+    115.19173431396484
+   ]
+  },
+  {
+   "car": "BMW M2 Competition",
+   "maxRpm": 7000,
+   "idleRpm": 1400,
+   "gears": 6,
+   "raw": [
+    733.0382690429688,
+    146.607666015625
+   ]
+  },
+  {
+   "car": "Chevrolet Camaro GT4.R",
+   "maxRpm": 7250,
+   "idleRpm": 1700,
+   "gears": 6,
+   "raw": [
+    759.2182006835938,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Citroën C3 R5",
+   "maxRpm": 7100,
+   "idleRpm": 1775,
+   "gears": 5,
+   "raw": [
+    743.5103149414062,
+    185.87757873535156
+   ]
+  },
+  {
+   "car": "Datsun 240Z",
+   "maxRpm": 7446,
+   "idleRpm": 768,
+   "gears": 5,
+   "raw": [
+    779.7432861328125,
+    80.42477416992188
+   ]
+  },
+  {
+   "car": "DS Automobiles DS 21",
+   "maxRpm": 6000,
+   "idleRpm": 1000,
+   "gears": 4,
+   "raw": [
+    628.3185424804688,
+    104.71975708007812
+   ]
+  },
+  {
+   "car": "Fiat 131 Abarth",
+   "maxRpm": 8000,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Ford Escort Mk II",
+   "maxRpm": 9500,
+   "idleRpm": 1200,
+   "gears": 5,
+   "raw": [
+    994.8377075195312,
+    125.66371154785156
+   ]
+  },
+  {
+   "car": "Ford Escort RS Cosworth",
+   "maxRpm": 7000,
+   "idleRpm": 1400,
+   "gears": 7,
+   "raw": [
+    733.0382690429688,
+    146.607666015625
+   ]
+  },
+  {
+   "car": "Ford Fiesta OMSE SuperCar Lite",
+   "maxRpm": 8000,
+   "idleRpm": 1600,
+   "gears": 6,
+   "raw": [
+    837.758056640625,
+    167.55160522460938
+   ]
+  },
+  {
+   "car": "Ford Fiesta R2",
+   "maxRpm": 7800,
+   "idleRpm": 1500,
+   "gears": 5,
+   "raw": [
+    816.8141479492188,
+    157.0796356201172
+   ]
+  },
+  {
+   "car": "Ford Fiesta R5",
+   "maxRpm": 7400,
+   "idleRpm": 1800,
+   "gears": 5,
+   "raw": [
+    774.9262084960938,
+    188.4955596923828
+   ]
+  },
+  {
+   "car": "Ford Fiesta R5 MKII",
+   "maxRpm": 7400,
+   "idleRpm": 1750,
+   "gears": 5,
+   "raw": [
+    774.9262084960938,
+    183.2595672607422
+   ]
+  },
+  {
+   "car": "Ford Fiesta Rallycross (Mk7)",
+   "maxRpm": 7500,
+   "idleRpm": 1650,
+   "gears": 6,
+   "raw": [
+    785.398193359375,
+    172.78759765625
+   ]
+  },
+  {
+   "car": "Ford Fiesta Rallycross (Mk8)",
+   "maxRpm": 7750,
+   "idleRpm": 1800,
+   "gears": 6,
+   "raw": [
+    811.578125,
+    188.4955596923828
+   ]
+  },
+  {
+   "car": "Ford Mustang GT4",
+   "maxRpm": 8250,
+   "idleRpm": 1400,
+   "gears": 6,
+   "raw": [
+    863.9380493164062,
+    146.607666015625
+   ]
+  },
+  {
+   "car": "Ford RS200",
+   "maxRpm": 9000,
+   "idleRpm": 1200,
+   "gears": 5,
+   "raw": [
+    942.477783203125,
+    125.66371154785156
+   ]
+  },
+  {
+   "car": "Ford Sierra Cosworth RS500",
+   "maxRpm": 7500,
+   "idleRpm": 1100,
+   "gears": 5,
+   "raw": [
+    785.398193359375,
+    115.19173431396484
+   ]
+  },
+  {
+   "car": "Lancia Delta HF Integrale",
+   "maxRpm": 7500,
+   "idleRpm": 1000,
+   "gears": 6,
+   "raw": [
+    785.398193359375,
+    104.71975708007812
+   ]
+  },
+  {
+   "car": "Lancia Delta S4",
+   "maxRpm": 8500,
+   "idleRpm": 1600,
+   "gears": 5,
+   "raw": [
+    890.1179809570312,
+    167.55160522460938
+   ]
+  },
+  {
+   "car": "Lancia Fulvia HF",
+   "maxRpm": 6500,
+   "idleRpm": 950,
+   "gears": 4,
+   "raw": [
+    680.678466796875,
+    99.48377227783203
+   ]
+  },
+  {
+   "car": "Lancia Stratos",
+   "maxRpm": 8500,
+   "idleRpm": 1000,
+   "gears": 5,
+   "raw": [
+    890.1179809570312,
+    104.71975708007812
+   ]
+  },
+  {
+   "car": "MG Metro 6R4",
+   "maxRpm": 9500,
+   "idleRpm": 1050,
+   "gears": 5,
+   "raw": [
+    994.8377075195312,
+    109.95574188232422
+   ]
+  },
+  {
+   "car": "Mini Cooper S",
+   "maxRpm": 7000,
+   "idleRpm": 800,
+   "gears": 4,
+   "raw": [
+    733.0382690429688,
+    83.77580261230469
+   ]
+  },
+  {
+   "car": "Mitsubishi Lancer Evolution VI",
+   "maxRpm": 7000,
+   "idleRpm": 1400,
+   "gears": 6,
+   "raw": [
+    733.0382690429688,
+    146.607666015625
+   ]
+  },
+  {
+   "car": "Mitsubishi Lancer Evolution X",
+   "maxRpm": 7500,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    785.398193359375,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Mitsubishi Space Star R5",
+   "maxRpm": 8000,
+   "idleRpm": 2100,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    219.91148376464844
+   ]
+  },
+  {
+   "car": "Opel Adam R2",
+   "maxRpm": 8650,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    905.825927734375,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Opel Ascona 400",
+   "maxRpm": 7500,
+   "idleRpm": 1300,
+   "gears": 5,
+   "raw": [
+    785.398193359375,
+    136.13568115234375
+   ]
+  },
+  {
+   "car": "Opel Corsa Super 1600",
+   "maxRpm": 9500,
+   "idleRpm": 1900,
+   "gears": 6,
+   "raw": [
+    994.8377075195312,
+    198.96754455566406
+   ]
+  },
+  {
+   "car": "Opel Kadett C GT/E",
+   "maxRpm": 9000,
+   "idleRpm": 1500,
+   "gears": 5,
+   "raw": [
+    942.477783203125,
+    157.0796356201172
+   ]
+  },
+  {
+   "car": "Peugeot 205 GTI",
+   "maxRpm": 7000,
+   "idleRpm": 1200,
+   "gears": 5,
+   "raw": [
+    733.0382690429688,
+    125.66371154785156
+   ]
+  },
+  {
+   "car": "Peugeot 205 T16 Evo 2",
+   "maxRpm": 8000,
+   "idleRpm": 2000,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    209.43951416015625
+   ]
+  },
+  {
+   "car": "Peugeot 208 R2",
+   "maxRpm": 8500,
+   "idleRpm": 1600,
+   "gears": 5,
+   "raw": [
+    890.1179809570312,
+    167.55160522460938
+   ]
+  },
+  {
+   "car": "Peugeot 208 R5 T16",
+   "maxRpm": 7500,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    785.398193359375,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Peugeot 208 WRX",
+   "maxRpm": 8000,
+   "idleRpm": 1700,
+   "gears": 6,
+   "raw": [
+    837.758056640625,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Renault 5 Turbo",
+   "maxRpm": 8000,
+   "idleRpm": 1450,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    151.84365844726562
+   ]
+  },
+  {
+   "car": "Renault Clio R.S. S1600",
+   "maxRpm": 9250,
+   "idleRpm": 1900,
+   "gears": 6,
+   "raw": [
+    968.6577758789062,
+    198.96754455566406
+   ]
+  },
+  {
+   "car": "Renault Megane RS RX",
+   "maxRpm": 7800,
+   "idleRpm": 1650,
+   "gears": 5,
+   "raw": [
+    816.8141479492188,
+    172.78759765625
+   ]
+  },
+  {
+   "car": "ŠKODA Fabia R5",
+   "maxRpm": 7400,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    774.9262084960938,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Speedcar Xtrem",
+   "maxRpm": 15265,
+   "idleRpm": 1540,
+   "gears": 6,
+   "raw": [
+    1598.547119140625,
+    161.26841735839844
+   ]
+  },
+  {
+   "car": "Subaru Impreza 1995",
+   "maxRpm": 7000,
+   "idleRpm": 1100,
+   "gears": 6,
+   "raw": [
+    733.0382690429688,
+    115.19173431396484
+   ]
+  },
+  {
+   "car": "Subaru WRX STI NR4",
+   "maxRpm": 8000,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    837.758056640625,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Subaru WRX STI RX",
+   "maxRpm": 7400,
+   "idleRpm": 1700,
+   "gears": 6,
+   "raw": [
+    774.9262084960938,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Volkswagen Golf GTI 16v",
+   "maxRpm": 7500,
+   "idleRpm": 900,
+   "gears": 5,
+   "raw": [
+    785.398193359375,
+    94.2477798461914
+   ]
+  },
+  {
+   "car": "Volkswagen Polo GTI R5",
+   "maxRpm": 7400,
+   "idleRpm": 1700,
+   "gears": 5,
+   "raw": [
+    774.9262084960938,
+    178.02359008789062
+   ]
+  },
+  {
+   "car": "Volkswagen Polo R Supercar",
+   "maxRpm": 8350,
+   "idleRpm": 2000,
+   "gears": 6,
+   "raw": [
+    874.4099731445312,
+    209.43951416015625
+   ]
+  },
+  {
+   "car": "Volkswagen Polo S1600",
+   "maxRpm": 9500,
+   "idleRpm": 1800,
+   "gears": 6,
+   "raw": [
+    994.8377075195312,
+    188.4955596923828
+   ]
+  }
+ ]
+}

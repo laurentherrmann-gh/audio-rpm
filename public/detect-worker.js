@@ -78,7 +78,7 @@ function run() {
   peakRms = 0;
   if (udpOn && ws?.readyState === 1) {
     const out = r[tele.feed];
-    if (out) ws.send(JSON.stringify({ type: 'rpm', rpm: out.rpm ?? 0, maxRpm: tele.maxRpm, idleRpm: tele.idleRpm, gear: r.gear.gear ?? 0, source: tele.feed }));
+    if (out) ws.send(JSON.stringify({ type: 'rpm', rpm: out.rpm ?? 0, maxRpm: tele.maxRpm, idleRpm: tele.idleRpm, maxGears: tele.maxGears, gear: r.gear.gear ?? 0, source: tele.feed }));
   }
   self.postMessage({ type: 'result', t: lastT, skipped, levelDb, gyro: r.gyro, pd: r.pd, fused: r.fused, cyl: r.cyl, car: r.car, gear: r.gear });
   if (rec) {

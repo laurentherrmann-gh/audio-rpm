@@ -61,7 +61,7 @@ export function trueShifts(rows) {
 export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare = null }) {
   const truth = truthOf(rows), steps = [], live = [];
   let seen = null;
-  replay(samples, fs, { cylinders: meta.cylinders ?? 'auto', idle: meta.idleRpm || 900, redline: meta.maxRpm || 7500, maxGear: meta.maxGears || 6, carKey: meta.carKey ?? null, ...cfg }, (t, r) => {
+  replay(samples, fs, { cylinders: meta.cylinders ?? 'auto', idle: meta.idleRpm || 900, redline: meta.maxRpm || 7500, maxGear: meta.maxGears || 6, carKey: meta.carKey ?? null, ...(meta.scale ? { scale: { gyro: meta.scale, pd: meta.scale } } : null), ...cfg }, (t, r) => {
     steps.push({ t, at: r.fused.at ?? t, f: r.fused.rpm || 0, pd: r.pd?.rpm || 0, gy: r.gyro?.rpm || 0, gear: r.gear.gear, sure: r.gear.sure, stood: r.gear.stoodAt != null, locked: r.cyl?.locked ?? null });
     const e = r.gear.last;
     if (e && e !== seen) { seen = e; live.push({ at: e.at, t: e.t, dir: e.dir, ratio: e.ratio }); }
@@ -200,6 +200,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const listed = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2-cars.json'), 'utf8')).cars.find(c => c.car === meta.car);
     if (listed?.cylinders) meta.cylinders = listed.cylinders;
+    if (listed?.scale) meta.scale = listed.scale; // and its rpm scale (the Stratos's sound reads half its rpm)
   } catch { /* no list */ }
   if (opt('cylinders') === 'auto') meta.cylinders = null;
   else if (Number(opt('cylinders')) > 0) meta.cylinders = Number(opt('cylinders')); // to try a count the car list does not have

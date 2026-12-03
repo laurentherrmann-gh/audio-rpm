@@ -31,6 +31,18 @@ The combined rpm describes the moment 30 ms ago: it is read that far back on the
 detectors' readings, where it is right more often (92% of the time on the real cars, against 89%
 for the newest value). **Look-back** in the page's settings sets it; 0 sends the newest value.
 
+**The car's name in SimHub.** The game sends no car name or id: only one packet type (264 bytes),
+and nothing in it is the car's but its max rpm, idle and gear count (checked on all the recordings).
+SimHub tells DR2 cars apart by those three, and names them from its own list. So the server sends
+them as the game does: the gear count the page has (6 before, whatever the car), and for a known car
+its own float32s bit for bit (`src/dr2-game-values.json`, from the recordings' raw packets: `npm run
+game-values`; rpm ÷ 30/π gives the game's bits for only 81 of the 104 values). Picked or recognised in
+the page, with idle, redline and gears left as the car's, the car should read in SimHub as with the
+game itself (not tried yet: it needs SimHub). Six pairs send the same values in the game, and SimHub
+cannot tell them apart either: S1 EKS RX = Polo R Supercar, M2 = Evo VI, 131 Abarth = WRX STI NR4,
+Delta S4 = 208 R2, Evo X = 208 R5 T16, Fabia R5 = Polo GTI R5. To see what SimHub makes of the PC
+game's own packets: `npm run listen -- --relay <SimHub's IP>` forwards them unchanged.
+
 On the Windows PC: select **DiRT Rally 2.0** in SimHub (it may say telemetry is "not configured",
 because it can't find the game's config file there; that doesn't matter), allow inbound UDP 20777 in
 Windows Firewall, then open any dashboard with a rev counter. The page sends redline and idle too,

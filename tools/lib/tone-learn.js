@@ -23,8 +23,8 @@ export function trustedFrames(ref, cylinders) {
  *   it is known (a recording with the game's telemetry): the reference is then not needed.
  * @returns {{ map: object, frames: number }} frames = spectra learned from
  */
-export function learnTones(samples, fs, cylinders, { rpmAt = null, redline = null, ref = rpmAt ? null : referenceRpm(samples, fs, { cylinders, redline }), keep = () => true } = {}) {
-  const trusted = ref ? trustedFrames(ref, cylinders) : null, learner = new ToneLearner();
+export function learnTones(samples, fs, cylinders, { rpmAt = null, redline = null, ref = rpmAt ? null : referenceRpm(samples, fs, { cylinders, redline }), keep = () => true, edges = undefined, fit = 0 } = {}) {
+  const trusted = ref ? trustedFrames(ref, cylinders) : null, learner = new ToneLearner(edges);
   let frames = 0;
   replay(samples, fs, { cylinders, idle: 800, redline: 9000, gyro: { every: 0.05 } }, (t, r, pipe) => {
     const spec = pipe.gyroSpec;
@@ -33,8 +33,28 @@ export function learnTones(samples, fs, cylinders, { rpmAt = null, redline = nul
     if (rpmAt) rpm = rpmAt(t - HALF_WINDOW);
     else { const i = Math.round((t - HALF_WINDOW - ref.t[0]) / REF.hop); rpm = i >= 0 && trusted[i] ? ref.rpm[i] : null; }
     if (!(rpm > 0)) return;
+    // fit: the rpm within ±fit whose firing tones (orders of the cycle a multiple of N/2, or N for an
+    // odd count) stand out most: a curve is not right to the 3% a map's tones may sit from their place
+    if (fit) rpm = fitTones(spec, rpm, cylinders, fit);
     const levels = orderLevels(spec.db, spec.binHz, rpm / 120);
     if (levels) { learner.add(rpm, levels); frames++; }
   });
   return { map: learner.map(), frames };
+}
+
+/** The rpm near `rpm` (within ±fit, 0.25% steps) where the engine's firing tones and their multiples are loudest. */
+export function fitTones({ db, binHz }, rpm, cylinders, fit) {
+  const step = cylinders % 2 ? cylinders : cylinders / 2;
+  let best = rpm, top = -Infinity;
+  for (let r = rpm * (1 - fit); r <= rpm * (1 + fit); r *= 1.0025) {
+    const fc = r / 120;
+    let sum = 0, n = 0;
+    for (let k = step; k <= 16; k += step) {
+      const i = Math.round((k * fc) / binHz);
+      if (i < 1 || i >= db.length - 1) break;
+      sum += Math.max(db[i - 1], db[i], db[i + 1]); n++;
+    }
+    if (n && sum / n > top) { top = sum / n; best = r; }
+  }
+  return best;
 }

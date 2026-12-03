@@ -78,7 +78,7 @@ const measured = { gyro: null, pd: null, fused: null };
 function setMsg(s, isError = false) { $('msg').textContent = s || ''; $('msg').classList.toggle('error', Boolean(s) && isError); }
 window.addEventListener('error', e => setMsg('Error: ' + e.message, true));
 window.addEventListener('unhandledrejection', e => setMsg('Error: ' + (e.reason?.message || e.reason), true));
-const telemetry = () => ({ feed: feed(), maxRpm: S.redline, idleRpm: S.idle }); // what the worker sends to the server
+const telemetry = () => ({ feed: feed(), maxRpm: S.redline, idleRpm: S.idle, maxGears: S.maxGear }); // what the worker sends to the server
 function sendConfig() {
   worker?.postMessage({ type: 'config', cfg: pipelineCfg() });
   worker?.postMessage({ type: 'tele', tele: telemetry() });

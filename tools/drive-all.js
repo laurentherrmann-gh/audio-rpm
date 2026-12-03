@@ -50,6 +50,9 @@ if (argv.includes('--all') && !argv.includes('--redo')) {
   todo = todo.filter(c => !skip.includes(c));
 }
 const budget = Number(opt('minutes', Infinity)) * 60000;
+// --long: Tier B (holds every 250 rpm, 3 s, sweeps of 20 s; about 2 minutes a camera), recorded as
+// program 'tier-b' beside the car's Tier A (which check-recordings, --all and eval-recordings use)
+const long = argv.includes('--long');
 
 const shotFile = path.join(CAMERA_DIR, 'now.jpg'), t0 = Date.now(), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const logFile = path.join(ROOT, 'recordings', `drive-all-${stamp}.json`), done = [];
@@ -132,11 +135,11 @@ try {
         say(`${camera}: recording`);
         const rec = await startRecorder({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
         let steps = [], stepError = null;
-        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
+        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), long, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
         keys.releaseAll();
         const base = await rec.stop();
         if (base) {
-          writeFileSync(base + '.drive.json', JSON.stringify({ car: car.car, camera, program: 'tier-a', error: stepError, bindings: bind, steps }, null, 1) + '\n');
+          writeFileSync(base + '.drive.json', JSON.stringify({ car: car.car, camera, program: long ? 'tier-b' : 'tier-a', error: stepError, bindings: bind, steps }, null, 1) + '\n');
           copyFileSync(shotFile, base + '.camera.jpg');
           entry.recordings.push(path.relative(ROOT, base) + '.wav');
         }

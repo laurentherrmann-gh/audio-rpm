@@ -636,10 +636,11 @@ car to `recordings/results-recordings.md`; `--json`/`--vs` compare two runs reco
 
 | | right | chase-far | cockpit | below 4,000 rpm | above |
 |---|---|---|---|---|---|
-| **as it stands** | **67%** | 70% | 63% | 56% | 81% |
-| no tone maps | 62% | 65% | 58% | 51% | 75% |
-| no curves | 45% | 48% | 43% | 36% | 58% |
-| curve from all the car's recordings (flattering) | 68% | 73% | 64% | 58% | 82% |
+| **as it stands** | **70%** | 73% | 67% | 60% | 83% |
+| tone maps learned at the game's rpm (before) | 67% | 70% | 63% | 56% | 81% |
+| no tone maps | 64% | 67% | 60% | 52% | 79% |
+| no curves | 45% | 47% | 43% | 35% | 59% |
+| curve from all the car's recordings (flattering) | 70% | 73% | 67% | 60% | 83% |
 
 From 66% when the curve was learned only where the game's rpm held within 3% for 0.3 s: the keyboard
 throttle's holds wobble more at low revs (±150 rpm is 7% at 2,000), and most curves had no point
@@ -664,6 +665,41 @@ both detectors agree), and mostly below 4,000 rpm, where the tones are a few Hz 
   65%. (The tone maps were learned on 8,192: the first is not quite fair to it, but it fell below
   4,000 rpm too.)
 - Bands where the car's recordings disagree by more than 5-12% left out of its curve: no change.
+
+**Tone maps at the sound's rpm: 67% → 70%.** The maps learned from recordings were learned at the
+game's rpm, but the pipeline looks them up at the sound's (the combined rpm, before the curve). A car
+whose sound is 30% above its rpm (the Impreza 1995 at idle; the Stratos 20% around 2,500) has its
+firing tone at order 5.2 of the game's rpm, not 4, and a map's tone may sit only 3% from its place:
+those maps learned the levels between the tones. Even the E30 (sound 0.88 × rpm near the limiter) had
+its firing tone at order 3.5. Now learn-cars learns each recording's map at the game's rpm, measures
+the curve with it, learns the map again at the sound's rpm through that curve, each moment fitted
+to its firing tones within ±6% (`fitTones`: the curve is not right to 3% everywhere), and measures the
+curve with the new map. 25 recordings up 5 points or more, 4 down (Fiesta R5 MKII chase-far 53 →
+29%, Speedcar Xtrem chase-far 62 → 48%); 205 T16 Evo 2 85/69 → 99/98%, Polo GTI R5 45/28 → 61/59%,
+205 GTI chase-far 72 → 94%, Space Star R5 cockpit 45 → 64%. The clips read the same (eval-rpm 92%,
+split 91%). How it is
+anchored matters: on the curve measured without a map (it carries the detectors' slips: the Fiesta
+R5's cockpit 1.14 at 2,000 rpm, 0.92 at 4,500, where the sound is at its rpm), the Fiesta R5 fell to
+18% (from 69%); on the fresh curve it reads 75/65%. Keeping the first map where the curve moved more
+than 5% scored 69%. Single recordings move 20-30 points between such variants, both ways: on some
+cars the maps are fragile.
+
+**The car list's `scale`.** The page doubles the Stratos's and both Metro 6R4s' readings (`"scale": 2`:
+their loudest tone is half the firing tone), but eval-recording(s), tune and learn-cars did not: the
+Stratos's curves were learned from half readings, and it was scored as the page never reads it. Now
+they take it from the list, as the page: Stratos 24/43 → 56/47% (then 57/46 with the maps above),
+Metro 6R4 63/64 → 59/58% (its scale was set on the clips, before tone maps; left).
+
+**The worst three, one by one.** Counted otherwise (the curves relearned for each count): the Impreza
+reads best as the four it is (as a two 20/8%); the Camaro as a twelve 32/19% against 20/15% as an
+eight, the same as reading it at ⅔ (24/19%), and still 12% above 4,000 rpm: left an eight. Longer
+recordings of the three (`drive-all --long`, Tier B: a hold every 250 rpm for 3 s, sweeps of 20 s,
+2 minutes a camera) change nothing with today's maps, nor with finer ones learned from them (500 and
+250 rpm bands: level or worse, Stratos cockpit 46 → 24%), nor the map alone as a detector (Camaro 29-34%,
+Impreza 2-8%). The Impreza's loudest tones, hold by hold: at orders 4.9-5.4 of the cycle at the game's
+rpm up to 3,250 rpm, 4.4-4.6 around 5,000, and their halves and doubles, the loudest jumping between
+them from one hold to the next: a sound 1.1-1.3 × its rpm (its curve) whose firing tone is often not
+the loudest.
 
 ### Many settings at once (`npm run tune`)
 

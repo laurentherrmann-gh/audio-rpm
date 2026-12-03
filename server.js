@@ -88,7 +88,9 @@ const handler = async (req, res) => {
 const servers = HTTP_HOSTS.map(() => http.createServer(handler));
 
 // ---- telemetry state (latest values from the page) ----
-const state = { rpm: 0, maxRpm: 7500, idleRpm: 900, gear: 0, source: '', updated: 0 };
+const state = { rpm: 0, maxRpm: 7500, idleRpm: 900, maxGears: 6, gear: 0, source: '', updated: 0 };
+// each car's rev limits as the game sends them (npm run game-values): sent bit for bit for a known car
+const EXACT = (() => { try { return JSON.parse(readFileSync(new URL('./src/dr2-game-values.json', import.meta.url), 'utf8')).cars; } catch { return null; } })();
 const num = (v, lo, hi, fallback) => (Number.isFinite(v) && v >= lo && v <= hi ? v : fallback);
 
 const wss = new WebSocketServer({ noServer: true });
@@ -107,6 +109,7 @@ wss.on('connection', ws => {
     state.rpm = num(m.rpm, 0, 30000, 0);
     state.maxRpm = num(m.maxRpm, 1000, 30000, state.maxRpm);
     state.idleRpm = num(m.idleRpm, 0, 5000, state.idleRpm);
+    state.maxGears = Math.round(num(m.maxGears, 1, 9, state.maxGears));
     state.gear = num(m.gear, 0, 10, 0); // counted from the shifts; 0 (neutral) while unknown
     state.source = String(m.source || '').slice(0, 40);
     state.updated = Date.now();
@@ -121,7 +124,7 @@ let sent = 0, sentLastSecond = 0, lastError = '', lastSent = 0;
 
 function send() {
   if (!udpOn || Date.now() - state.updated > STALE_MS) return;
-  const pkt = buildDr2Packet({ time: (Date.now() - t0) / 1000, ...state }, { rpmDivisor: RPM_DIVISOR });
+  const pkt = buildDr2Packet({ time: (Date.now() - t0) / 1000, ...state }, { rpmDivisor: RPM_DIVISOR, exact: EXACT });
   udp.send(pkt, SIMHUB_PORT, SIMHUB_HOST, err => { if (err) lastError = err.message; });
   sent++; lastSent = Date.now();
 }

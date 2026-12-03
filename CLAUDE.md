@@ -39,6 +39,11 @@
   change to it with the detectors without tone maps against both versions (`eval-rpm -- --tones off`
   and `-- --tones off --ref no-redline`, or moment by moment where they disagree), then relearn the
   tone maps (`npm run learn-cars`), which are learned from it.
+- `npm run eval-recordings` is the benchmark against the true rpm: the 104 drive-all recordings, each
+  scored with the other camera's maps and curve (70%). `npm run tune` runs grids of settings on them in
+  parallel (relearning the maps per setting). Tools that score or learn recordings must read the car the
+  page's way: the car list's `cylinders` (the sound's count) and `scale` (the Stratos and Metro 6R4s: ×2).
+  Never add lag for accuracy (a later look-back reads better and is not wanted).
 - `npm run eval-rpm` scores each rpm on the real clips (`samples/dr2/`, not in the repo) against an
   offline reference (`tools/lib/reference.js`). Re-run it after touching `firingTone`, the detectors
   or the fusion, and update the table in `docs/measurements.md` ("Is the rpm right?"). A change that helps one car
@@ -75,7 +80,10 @@
   ×1.05 at idle, ×0.89 near the limiter, the same on every camera). Learned by `npm run learn-cars`
   from recordings with telemetry (each part's `curve`, merged into one per car by `loadProfiles`), and
   applied by the pipeline to the combined rpm last (`fused.sound` keeps the heard value; shifts,
-  cylinders and tone maps stay on the sound). Only through `setCars`: `eval-rpm` and `eval-shifts`,
+  cylinders and tone maps stay on the sound). A recording's tone map is learned at the sound's rpm (the game's
+  through the curve measured with a first map, each moment fitted to its firing tones), as the
+  pipeline looks maps up: learned at the game's rpm they missed the tones on cars whose sound is not
+  at their rpm (67% → 70%). Only through `setCars`: `eval-rpm` and `eval-shifts`,
   whose reference is read from the sound, must not apply it. `eval-recording` scores a recording with
   the curve from the car's other recordings (`--no-curve` without).
 - `samples/dr2-cars.json` has each car's `idle`, `redline` and `gears`: the game's own values (telemetry,

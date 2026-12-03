@@ -25,7 +25,7 @@ export const TONES = {
 /** Change TONES in place (tools/tune.js tries settings this way; the page never calls it). */
 export function setTones(changes) { Object.assign(TONES, changes); }
 
-const bandOf = rpm => { let b = 0; while (b < TONES.edges.length && rpm >= TONES.edges[b]) b++; return b; };
+const bandOf = (rpm, edges = TONES.edges) => { let b = 0; while (b < edges.length && rpm >= edges[b]) b++; return b; };
 
 /**
  * Levels of the first ORDERS orders of a cycle frequency in a dB spectrum, floored and with their
@@ -50,10 +50,14 @@ export function orderLevels(db, binHz, fc, out = new Float32Array(TONES.orders))
   return out;
 }
 
-/** Collects order levels at known rpm; map() gives the tone map: per rpm band, mean and spread of each order. */
+/**
+ * Collects order levels at known rpm; map() gives the tone map: per rpm band, mean and spread of each
+ * order. `edges`: the map's own rpm bands (finer for a car recorded longer); a map keeps them.
+ */
 export class ToneLearner {
-  constructor() {
-    const B = TONES.edges.length + 2, K = TONES.orders; // the rpm bands, then one for all of them together
+  constructor(edges = TONES.edges) {
+    this.edges = edges === TONES.edges ? null : [...edges];
+    const B = edges.length + 2, K = TONES.orders; // the rpm bands, then one for all of them together
     this.n = new Array(B).fill(0);
     this.sum = Array.from({ length: B }, () => new Float64Array(K));
     this.sq = Array.from({ length: B }, () => new Float64Array(K));
@@ -61,7 +65,7 @@ export class ToneLearner {
 
   add(rpm, levels) {
     if (!levels) return;
-    for (const b of [bandOf(rpm), this.n.length - 1]) {
+    for (const b of [bandOf(rpm, this.edges ?? TONES.edges), this.n.length - 1]) {
       this.n[b]++;
       for (let k = 0; k < levels.length; k++) { this.sum[b][k] += levels[k]; this.sq[b][k] += levels[k] * levels[k]; }
     }
@@ -70,6 +74,7 @@ export class ToneLearner {
   map() {
     const r1 = v => Math.round(v * 10) / 10;
     return {
+      ...(this.edges ? { edges: this.edges } : null),
       n: this.n,
       mean: this.sum.map((s, b) => Array.from(s, v => (this.n[b] ? r1(v / this.n[b]) : 0))),
       sd: this.sq.map((q, b) => Array.from(q, (v, k) => (this.n[b] ? r1(Math.sqrt(Math.max(0, v / this.n[b] - (this.sum[b][k] / this.n[b]) ** 2))) : 0))),
@@ -93,7 +98,7 @@ export function toneDistance(map, rpm, levels) {
   if (!levels || !map) return null;
   // the band for that rpm; if the car was hardly heard there, what it sounds like over all revs
   // (its orders keep their character; what changes with the revs is less than what tells cars and octaves apart)
-  let b = bandOf(rpm);
+  let b = bandOf(rpm, map.edges ?? TONES.edges);
   if (!(map.n[b] >= TONES.minFrames)) b = map.n.length - 1;
   if (!(map.n[b] >= TONES.minFrames)) return null;
   const mean = map.mean[b], sd = map.sd[b];

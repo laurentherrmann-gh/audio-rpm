@@ -17,6 +17,7 @@ import { carNumberIn, fileFor, slug } from '../public/cars.js';
 import { readWav, cylName } from './lib/audio.js';
 import { TONES } from '../public/detectors/tones.js';
 import { learnTones } from './lib/tone-learn.js';
+import { soundRpm } from '../public/detectors/curve.js';
 import { readTelemetry } from './lib/recording.js';
 import { scoreRecording } from './eval-recording.js';
 
@@ -55,9 +56,12 @@ function addPart(p, car, source, frames, tones = null, extra = null) {
  * tones is, by rpm. It needs the rpm, which the offline reference reads from the sound, so only
  * the stretches where that reference is sure count, and only cars whose cylinder count is known.
  */
-function tonesOf(car) {
+function tonesOf(car, curve = null) {
   if (!car.cylinders) return null;
-  const { fs, samples } = readWav(car.file), { map, frames } = learnTones(samples, fs, car.cylinders, car.rpmAt ? { rpmAt: car.rpmAt } : { redline: car.redline });
+  // a recording with a curve: at the sound's rpm (the game's through the curve), each moment fitted to
+  // its firing tones within 6% (a curve is not right to the 3% a map's tones may sit from their place)
+  const rpmAt = car.rpmAt && curve ? t => { const g = car.rpmAt(t); return g ? soundRpm(curve, g) : g; } : car.rpmAt;
+  const { fs, samples } = readWav(car.file), { map, frames } = learnTones(samples, fs, car.cylinders, rpmAt ? { rpmAt, fit: curve ? 0.06 : 0 } : { redline: car.redline });
   return frames >= TONES.minFrames ? map : null;
 }
 const isRecording = file => existsSync(file.replace(/\.wav$/i, '.telemetry.csv'));
@@ -74,13 +78,13 @@ function carOfRecording(file) {
   const car = { ...base, file, camera: meta.camera ?? null, recording: true };
   if (meta.idleRpm > 0 && meta.maxRpm > 0) car.revs = { idle: meta.idleRpm, redline: meta.maxRpm, gears: meta.maxGears || null, source: path.basename(file) };
   if (rows.length >= 100 && car.cylinders) {
-    const { fs, samples } = readWav(file), score = scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders } });
+    const { fs, samples } = readWav(file), score = scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null } });
     car.delay = score.delay;
     // the sound against the game's rpm, by band (measured without any curve: replay gets no profiles)
     car.curve = score.curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     // measured again once the recording's tone map is learned, with it, as the page reads the car
     // (picked or recognised); without it a V6 like the Metro 6R4's gave 2 bands instead of 11
-    car.curveWith = tones => scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders }, prepare: pipe => { pipe.tones = { [key]: [tones] }; } })
+    car.curveWith = tones => scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null }, prepare: pipe => { pipe.tones = { [key]: [tones] }; } })
       .curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     car.rpmAt = t => { // the telemetry's rpm at a moment of the sound, where the revs do not move too fast for a spectrum
       const u = t - score.delay;
@@ -90,7 +94,9 @@ function carOfRecording(file) {
       const a = rows[lo], b = rows[Math.min(rows.length - 1, lo + 1)];
       if (!(a.rpm > 0) || b.t - a.t > 0.15) return null;
       const w = b.t > a.t ? (u - a.t) / (b.t - a.t) : 0, rpm = a.rpm + w * (b.rpm - a.rpm), far = rows[Math.min(rows.length - 1, lo + 6)];
-      return far.t > a.t && Math.abs(Math.log(far.rpm / a.rpm)) / (far.t - a.t) > 1.5 ? null : rpm;
+      if (far.t > a.t && Math.abs(Math.log(far.rpm / a.rpm)) / (far.t - a.t) > 1.5) return null;
+      // at the sound's rpm, where the pipeline looks the map up: the game's through this recording's curve
+      return rpm;
     };
   }
   return car;
@@ -116,11 +122,23 @@ function learnCommand() {
       console.log(`  skipped ${path.basename(car.file)}: ${frames.length ? `only ${(frames.length * CAR_ID.every).toFixed(0)} s of sound` : 'silent'}`);
       continue;
     }
-    const tones = tonesOf(car);
+    // a recording: the map learned at the game's rpm, and the curve measured with it (without a map it
+    // misses bands: the Metro 6R4's had 2); then the map learned again at the sound's rpm through that
+    // curve (the pipeline looks maps up at the sound's: a sound 30% above its rpm has its firing tone at
+    // order 5.2 of the game's), and the curve measured with it. 67% → 70% on all 52 cars. Anchored on
+    // that fresh curve, not the one measured without a map (the Fiesta R5 then read 18%, not 69%), nor
+    // the last learn's; keeping the first map where the curve moved more than 5% scored 69%.
+    let tones = tonesOf(car);
+    if (tones && car.curveWith) {
+      car.curve = car.curveWith(tones);
+      const atSound = tonesOf(car, car.curve), curve2 = atSound ? car.curveWith(atSound) : null;
+      const off = curve2 ? Math.max(...car.curve.map(b => { const c = curve2.find(x => x.lo === b.lo); return c ? Math.abs(c.ratio / b.ratio - 1) : 0; })) : Infinity;
+      if (atSound) { tones = atSound; car.curve = curve2; car.atSound = true; }
+      car.soundOff = off;
+    }
     if (tones) mapped++;
-    if (tones && car.curveWith) car.curve = car.curveWith(tones);
     addPart(p, car, path.basename(car.file), frames, tones, car.recording ? { camera: car.camera, truth: car.rpmAt ? 'telemetry' : 'reference', ...(car.curve?.length ? { curve: car.curve } : null) } : null);
-    if (car.recording && !files.length) console.log(`\r  ${car.car}, camera "${car.camera}": learned from ${path.basename(car.file)}${tones ? ` (tone map from the game's rpm, the sound ${Math.round((car.delay ?? 0) * 1000)} ms behind it)` : ''}${car.curve?.length ? ` · sound ÷ rpm ${car.curve[0].ratio.toFixed(3)} at ${car.curve[0].lo}, ${car.curve.at(-1).ratio.toFixed(3)} at ${car.curve.at(-1).lo} (${car.curve.length} bands)` : ''}${car.revs ? ` · idle ${car.revs.idle}, redline ${car.revs.redline}, ${car.revs.gears ?? '?'} gears` : ''}${car.n ? '' : ' · not in the car list: the page cannot pick it'}`);
+    if (car.recording) console.log(`\r  ${car.car}, camera "${car.camera}": learned from ${path.basename(car.file)}${tones ? ` (tone map at the ${car.atSound ? 'sound' : 'game'}'s rpm${Number.isFinite(car.soundOff) ? ` (at the sound's, the curve moved ${(100 * car.soundOff).toFixed(0)}%)` : ''}; the sound ${Math.round((car.delay ?? 0) * 1000)} ms behind it)` : ''}${car.curve?.length ? ` · sound ÷ rpm ${car.curve[0].ratio.toFixed(3)} at ${car.curve[0].lo}, ${car.curve.at(-1).ratio.toFixed(3)} at ${car.curve.at(-1).lo} (${car.curve.length} bands)` : ''}${car.revs ? ` · idle ${car.revs.idle}, redline ${car.revs.redline}, ${car.revs.gears ?? '?'} gears` : ''}${car.n ? '' : ' · not in the car list: the page cannot pick it'}`);
     learned++;
     if (files.length) console.log(`  ${car.car} (${name(car.cylinders)}): learned from ${path.basename(car.file)}, ${(frames.length * CAR_ID.every).toFixed(0)} s of sound${tones ? `, tone map from ${Math.round(tones.n.at(-1) * 0.05)} s of it` : ', no tone map (the rpm could not be read from it)'}`);
     else process.stdout.write(`\r  ${learned} of ${todo.length} cars…`);

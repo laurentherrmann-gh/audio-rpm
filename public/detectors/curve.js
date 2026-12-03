@@ -34,6 +34,23 @@ export function mergeCurves(parts) {
   return points.length ? points : null;
 }
 
+/**
+ * The other way, from one recording's bands ({ lo, hi, ratio }: game rpm, sound ÷ game): the rpm the
+ * sound is at for a game rpm, straight between the bands' middles, flat beyond. Tone maps are learned
+ * at it (tools/cars.js): the pipeline looks them up at the sound's rpm, and a car whose sound is 30%
+ * above its rpm (the Impreza 1995 at idle) has its firing tone at order 5.2 of the game's rpm, not 4.
+ */
+export function soundRpm(bands, game) {
+  const b = (bands || []).filter(x => x.ratio > 0).map(x => [(x.lo + x.hi) / 2, x.ratio]).sort((p, q) => p[0] - q[0]);
+  if (!b.length || !(game > 0)) return game;
+  if (game <= b[0][0]) return game * b[0][1];
+  if (game >= b.at(-1)[0]) return game * b.at(-1)[1];
+  let i = 1;
+  while (b[i][0] < game) i++;
+  const [x0, r0] = b[i - 1], [x1, r1] = b[i];
+  return game * (r0 + ((game - x0) / (x1 - x0)) * (r1 - r0));
+}
+
 /** The game's rpm for a sound rpm: the curve's factor, straight between its points, flat beyond its ends. */
 export function gameRpm(points, rpm) {
   if (!points?.length || !(rpm > 0)) return rpm;

@@ -49,7 +49,7 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 | Cylinder count from the sound | 72 of 80 cars right, 8 undecided, none wrong |
 | Car recognised from its sound | 72 of 82 right, 1 wrong, 9 not sure |
 | Gear shifts | 85% of the clean shifts found, 8% of the reported ones false: the counted gear drifts after a few shifts |
-| RPM against the game's own (PC version, telemetry; the game's 52 cars, chase-far and cockpit) | the game's sound is not at its rpm (the E30's 11% below near the limiter): with each car's sound → rpm curve, learned from recordings, right 67% while the revs are steady (45% without; chase-far 70%, cockpit 63%; from 96% for the Fiesta R2 down to 17% for the Impreza 1995) |
+| RPM against the game's own (PC version, telemetry; the game's 52 cars, chase-far and cockpit) | the game's sound is not at its rpm (the E30's 11% below near the limiter): with each car's sound → rpm curve, learned from recordings, right 70% while the revs are steady (45% without; chase-far 73%, cockpit 67%; from 99% for the 205 T16 down to about 20% for the Impreza 1995 and Camaro GT4.R) |
 | With a co-driver's voice and road noise mixed in (made up, not the game's) | RPM right 86% with the voice 6 dB and the road 10 dB under the engine; shifts 71% found, 13% false. The voice is what costs: lower the game's speech volume if the gear matters |
 
 ## Commands

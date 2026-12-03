@@ -203,6 +203,12 @@ its main menu (Freeplay tab), every car with the manual gearbox. Per car, about 
 5. Tier A (35 s) on chase-far, then on cockpit, each recorded. Then quit (Escape, Up, Return, Up,
    Return, without looking; finished by looking if a key was lost).
 
+`--long` records Tier B instead (program `tier-b`, beside the car's Tier A, which check-recordings,
+`--all` and eval-recordings use): a hold every 250 rpm from just above idle, 3 s each, and sweeps of
+20 s, about 2 minutes a camera; done for the Impreza 1995, Camaro GT4.R and Stratos (it did not help
+them: docs/measurements.md). `--lead S` and `--pulse MS` change how the revs are held (tried on the
+Speedcar Xtrem, both worse).
+
 Screen readings: 0.5 s (screenshot 0.2 as PNG, OCR 0.3). JPEG is quicker but the OCR misses the menus'
 small red titles in it; Vision's fast OCR reads nothing there. A waiting menu keeps what it saw
 (`recordings/menus/wait-<s>.png`).
@@ -278,6 +284,6 @@ other five cameras add nothing to the curve, and the page does not ask which one
 
 ## Next
 
-The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
-66-92% against the game's rpm instead of 20-36%. Next: learn the 7 new cars' curves and check them
-(eval-recording, chase-far against cockpit), then `drive-all -- --all`.
+All 52 cars are recorded, clean and learned: right 70% of the steady moments against the game's rpm
+(`npm run eval-recordings`, docs/measurements.md). These are standing runs in neutral: what is left
+is a drive on a stage with telemetry (`npm run record`), to see how much of it holds under load.

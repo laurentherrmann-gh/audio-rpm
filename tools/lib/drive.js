@@ -195,12 +195,13 @@ export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
  * in about 35 s: idle, a warm-up hold (learns the trim), a hold every thousand from 2,000 to 90% of the
  * redline one after the other, a sweep down and up, blips, the limiter, idle, then 5 brake presses to
  * show it is over.
- * `scale` shortens every duration (the tests).
+ * `scale` shortens every duration (the tests). `long` (Tier B: about 2 minutes): a hold every 250 rpm
+ * from just above idle, 3 s each, and sweeps of 20 s, for a finer tone map of a car that needs one.
  * Each step is returned with the game's clock at its start and end (`game_time_s` in the recording's
  * telemetry), and what it reached.
  * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
  */
-export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1, endSignal = true, lead = 0.06, pulse = 0 }) {
+export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1, endSignal = true, lead = 0.06, pulse = 0, long = false }) {
   const throttle = bind.throttle.key, steps = [], S = s => s * scale;
   const run = async (step, fn) => {
     await guard();
@@ -224,10 +225,11 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
   };
   await hold('warm-up', 3000, 1.2);
   // one hold straight after the other: each step up is only a thousand
-  for (let t = 2000; t <= top; t += 1000) log(`hold ${t}: ${fmt(await hold(`hold ${t}`, t, 1.5))}`);
-  const lo = 1500, sweep = S(5);
-  log(`sweep down: ${fmt(await hold('sweep down', s => top - (top - lo) * Math.min(1, s / sweep), 5))}`);
-  log(`sweep up: ${fmt(await hold('sweep up', s => lo + (top - lo) * Math.min(1, s / sweep), 5, 1.2))}`);
+  const every = long ? 250 : 1000, first = long ? Math.max(1500, Math.ceil((steps[0].mean + 300) / every) * every) : 2000, holdS = long ? 3 : 1.5;
+  for (let t = first; t <= top; t += every) log(`hold ${t}: ${fmt(await hold(`hold ${t}`, t, holdS))}`);
+  const lo = 1500, sweepS = long ? 20 : 5, sweep = S(sweepS);
+  log(`sweep down: ${fmt(await hold('sweep down', s => top - (top - lo) * Math.min(1, s / sweep), sweepS))}`);
+  log(`sweep up: ${fmt(await hold('sweep up', s => lo + (top - lo) * Math.min(1, s / sweep), sweepS, 1.2))}`);
   for (const ms of [100, 200, 400]) {
     const r = await run(`blip ${ms} ms`, () => blip({ keys, tele, throttle, ms, rest: Math.max(S(1.3), ms / 1000 + 0.5) }));
     log(`blip ${ms} ms: up to ${Math.round(r.peak)} rpm`);

@@ -40,3 +40,27 @@ test('the game\'s own values read as round rpm: 994.8377 is 9,500 rpm and 188.49
   assert.equal(Math.round(p.rpm), 5730);
   assert.ok(Math.abs(GAME_RPM_DIVISOR - 9.5493) < 1e-4);
 });
+
+test('a known car\'s rev limits go out as the game sends them, bit for bit (SimHub may tell cars apart by them)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const exact = JSON.parse(readFileSync(new URL('../src/dr2-game-values.json', import.meta.url), 'utf8')).cars;
+  const e30 = exact.find(c => c.car === 'BMW E30 M3 Evo Rally');
+  assert.deepEqual([e30.maxRpm, e30.idleRpm, e30.gears], [8900, 1100, 6]);
+  const read = (buf, i) => buf.readFloatLE(i * 4);
+  const pkt = buildDr2Packet({ time: 1, rpm: 3000, maxRpm: 8900, idleRpm: 1100, maxGears: 6 }, { exact });
+  assert.equal(read(pkt, 63), e30.raw[0]);
+  assert.equal(read(pkt, 64), e30.raw[1]);
+  assert.equal(read(pkt, 65), 6);
+  // every car: its own float32s, where rpm / (30/π) misses some by a bit
+  let missed = 0;
+  for (const c of exact) {
+    const p = buildDr2Packet({ time: 1, rpm: 0, maxRpm: c.maxRpm, idleRpm: c.idleRpm, maxGears: c.gears }, { exact });
+    assert.deepEqual([read(p, 63), read(p, 64)], c.raw, c.car);
+    const plain = buildDr2Packet({ time: 1, rpm: 0, maxRpm: c.maxRpm, idleRpm: c.idleRpm, maxGears: c.gears });
+    if (read(plain, 63) !== c.raw[0] || read(plain, 64) !== c.raw[1]) missed++;
+  }
+  assert.ok(missed > 0, 'the table is needed: without it some cars are a bit off');
+  // not a known car's: as before
+  const other = buildDr2Packet({ time: 1, rpm: 0, maxRpm: 8000, idleRpm: 950, maxGears: 6 }, { exact });
+  assert.equal(read(other, 63), Math.fround(8000 / GAME_RPM_DIVISOR));
+});

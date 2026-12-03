@@ -31,6 +31,7 @@
     "check-recordings": "node tools/check-recordings.js",
     "eval-recordings": "node tools/eval-recordings.js",
     "tune": "node tools/tune.js",
+    "game-values": "node tools/game-values.js",
     "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {
