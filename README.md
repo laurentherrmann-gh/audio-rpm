@@ -35,6 +35,11 @@ like; it skips what is done. (It is not `npm init`, which is npm's own command.)
   from 1st by the shifts, so press Start before the car sets off. It is dim with a **?** (as in
   **2?**) while the car could be in a higher gear than counted, until it has stood at idle for a
   second. Another car, picked or recognised, starts again from **1?**.
+- **HUD video** (next to the audio source, Chrome): the game's picture, from a capture card (it shows
+  up as a camera) or the game's window shared with the page. Its instrument cluster is read (the
+  game's OSD Settings → Instrument Cluster: On (All Cameras)): rpm, gear and speed straight from the
+  game's dial, which SimHub then gets in place of the sound's. The sound stays for when the cluster
+  is not on screen. [docs/setup.md](docs/setup.md#hud-video).
 - **Send to SimHub (UDP)** (bottom of the page): off by default. To start with it on:
   `SIMHUB_UDP=on SIMHUB_HOST=192.168.1.50 npm start`. Details: [docs/simhub.md](docs/simhub.md).
 - **● Rec**: saves what the detectors heard (WAV) and what they read (CSV) to Downloads.
@@ -45,11 +50,12 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 
 | | result |
 |---|---|
-| RPM, car picked | right (within 6%) 92% of the scored time (91% without the car's tone map), 96% while the revs are steady, 73% while they jump. It describes the moment 30 ms ago ("Look-back" in the settings) |
+| RPM from the sound, car picked | right (within 6%) 92% of the scored time (91% without the car's tone map), 96% while the revs are steady, 73% while they jump. It describes the moment 30 ms ago ("Look-back" in the settings) |
 | Cylinder count from the sound | 72 of 80 cars right, 8 undecided, none wrong |
 | Car recognised from its sound | 72 of 82 right, 1 wrong, 9 not sure |
 | Gear shifts | 85% of the clean shifts found, 8% of the reported ones false: the counted gear drifts after a few shifts |
 | RPM against the game's own (PC version, telemetry; the game's 52 cars, chase-far and cockpit) | the game's sound is not at its rpm (the E30's 11% below near the limiter): with each car's sound → rpm curve, learned from recordings, right 70% while the revs are steady (45% without; chase-far 73%, cockpit 67%; from 99% for the 205 T16 down to about 20% for the Impreza 1995 and Camaro GT4.R) |
+| RPM, gear and speed read from the HUD (the game's 52 cars, full-throttle pulls, PC version) | rpm right (within 6%) 89% of the time, delay included (the sound: 49% on the same pulls), median error 12 rpm, 35 ms behind the game; gear right 99%; speed (the driven wheels', as the HUD shows it) within 1.5 km/h 95% |
 | With a co-driver's voice and road noise mixed in (made up, not the game's) | RPM right 86% with the voice 6 dB and the road 10 dB under the engine; shifts 71% found, 13% false. The voice is what costs: lower the game's speech volume if the gear matters |
 
 ## Commands

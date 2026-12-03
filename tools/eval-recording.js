@@ -160,7 +160,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
   }
   const idleRows = rows.filter(r => r.speed < 0.5 && r.rpm > 0 && r.throttle < 0.05).map(r => r.rpm).sort((x, y) => x - y);
   return {
-    seconds: samples.length / fs, packets: rows.length, delay, curve, lost: meta.lostSeconds ?? 0, rpm, gear, ratios,
+    seconds: samples.length / fs, packets: rows.length, delay, curve, steps, lost: meta.lostSeconds ?? 0, rpm, gear, ratios,
     shifts: { real: real.length, found, live: live.length, false: falseOnes.length, delay: delays.length ? delays[delays.length >> 1] : null },
     standing: { game: stoodTrue, seen: stoodLive },
     idleHeard: idleRows.length ? idleRows[idleRows.length >> 1] : null,
@@ -187,14 +187,14 @@ export function reportLines(name, meta, s) {
   ];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2), opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
-  const file = argv.find((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--'));
-  if (!file) { console.error('Which recording?  npm run eval-recording -- recordings/<name>.wav'); process.exit(1); }
-  const base = path.resolve(file).replace(/\.(wav|telemetry\.csv|json)$/i, '');
-  if (!existsSync(base + '.wav')) { console.error(`${base}.wav: not found`); process.exit(1); }
+/**
+ * A recording scored as the command line does: the car list's cylinders and scale, the car's tone maps
+ * and curve from its other recordings. `opts`: { cylinders ('auto' | n), mapsFrom ('cam,cam'), noTones,
+ * noCurve, cfg }. Returns { meta, rows, s, curve } (s null when there is no telemetry).
+ */
+export function scoreFile(base, opts = {}) {
   const { fs, samples } = readWav(base + '.wav'), { meta, rows } = readTelemetry(base);
-  if (rows.length < 10) { console.error('This recording has no telemetry to score against.'); process.exit(1); }
+  if (rows.length < 10) return { meta, rows, s: null };
   // the car list's cylinder count, as the page takes it when the car is picked (the recording keeps
   // the count of its day: the list may have learned one since, like the Fiesta R2's sound, a three)
   try {
@@ -202,8 +202,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (listed?.cylinders) meta.cylinders = listed.cylinders;
     if (listed?.scale) meta.scale = listed.scale; // and its rpm scale (the Stratos's sound reads half its rpm)
   } catch { /* no list */ }
-  if (opt('cylinders') === 'auto') meta.cylinders = null;
-  else if (Number(opt('cylinders')) > 0) meta.cylinders = Number(opt('cylinders')); // to try a count the car list does not have
+  if (opts.cylinders === 'auto') meta.cylinders = null;
+  else if (Number(opts.cylinders) > 0) meta.cylinders = Number(opts.cylinders); // to try a count the car list does not have
   // the car's tone maps, if it was learned (npm run learn-cars)
   // and its sound → rpm curve (detectors/curve.js), from its other recordings
   // (neither from this very recording: that would be scoring it on what it taught)
@@ -211,14 +211,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     let others = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars?.[meta.carKey]?.parts?.filter(p => p.source !== path.basename(base) + '.wav') ?? [];
     // --maps-from chase-far,chase-near: the tone maps and curve of those cameras' recordings only
-    if (opt('maps-from')) { const cams = opt('maps-from').split(','); others = others.filter(p => cams.includes(p.camera)); }
-    maps = argv.includes('--no-tones') ? [] : others.map(p => p.tones).filter(Boolean);
-    if (!argv.includes('--no-curve')) curve = mergeCurves(others.map(p => p.curve).filter(Boolean));
+    if (opts.mapsFrom) { const cams = opts.mapsFrom.split(','); others = others.filter(p => cams.includes(p.camera)); }
+    maps = opts.noTones ? [] : others.map(p => p.tones).filter(Boolean);
+    if (!opts.noCurve) curve = mergeCurves(others.map(p => p.curve).filter(Boolean));
   } catch { /* none learned */ }
-  const s = scoreRecording({ fs, samples, rows, meta, cfg: opt('cfg') ? JSON.parse(opt('cfg')) : {}, prepare: pipe => {
+  const s = scoreRecording({ fs, samples, rows, meta, cfg: opts.cfg ?? {}, prepare: pipe => {
     if (maps?.length && meta.carKey) pipe.tones = { [meta.carKey]: maps };
     if (curve && meta.carKey) pipe.curves = { [meta.carKey]: curve };
   } });
+  return { meta, rows, s, curve };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const argv = process.argv.slice(2), opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : d; };
+  const file = argv.find((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--'));
+  if (!file) { console.error('Which recording?  npm run eval-recording -- recordings/<name>.wav'); process.exit(1); }
+  const base = path.resolve(file).replace(/\.(wav|telemetry\.csv|json)$/i, '');
+  if (!existsSync(base + '.wav')) { console.error(`${base}.wav: not found`); process.exit(1); }
+  const { meta, rows, s, curve } = scoreFile(base, { cylinders: opt('cylinders'), mapsFrom: opt('maps-from'), noTones: argv.includes('--no-tones'), noCurve: argv.includes('--no-curve'), cfg: opt('cfg') ? JSON.parse(opt('cfg')) : undefined });
+  if (!s) { console.error('This recording has no telemetry to score against.'); process.exit(1); }
   if (curve) console.log(`With ${meta.car}'s sound → rpm curve from its other recordings (${curve.length} points; --no-curve without).\n`);
   const lines = reportLines(path.basename(base), meta, s);
   writeFileSync(base + '.report.md', lines.join('\n') + '\n');

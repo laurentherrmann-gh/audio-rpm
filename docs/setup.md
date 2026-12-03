@@ -85,6 +85,26 @@ Detection runs on the audio thread and in a worker, so it keeps going when the t
 - **Chart:** last 20 s, both detectors against the true RPM; dots are raw readings before tracking.
 - **Spectrum:** what gyroball sees, with each detector's pick marked.
 
+### HUD video
+
+The game draws its own rev counter, gear and speed in the lower right corner of the picture (the
+instrument cluster); the page can read them. In the game: Options & Extras → Game Settings → OSD
+Settings → **Instrument Cluster: On (All Cameras)** (the default hides it in the head cam). Then pick
+the picture in **HUD video**, next to the audio source (Chrome or Edge):
+
+- **a capture card** (PS5: the console into the card's HDMI in, its passthrough out to the TV, its USB
+  to the Mac; the PS5's System → HDMI → Enable HDCP off, or the card gets a black picture): it is
+  listed as a video input;
+- **HUD: share the game's window…** (the PC version, as on this Mac under CrossOver): Chrome asks
+  which window.
+
+The slot next to it shows what is read (`HUD 4 · 059 km/h · 4,950 rpm`). While the cluster is read,
+the server sends SimHub its rpm, gear and speed in place of the sound's (the sound's gear is counted
+from the shifts; this one is the game's); when it is not (a camera without the cluster, the menus,
+another window in front), the sound's again, within a quarter of a second. Pick the car, or let it be
+recognised: the dial's scale is 8,000, 10,000 or 16,000 rpm, the next above the car's redline.
+How it reads and how well: [measurements.md](measurements.md#reading-the-hud).
+
 ### Recording what the detectors hear
 
 **● Rec** (top bar, while running): click to start, click **■ Stop** to end (at most 2 minutes; pressing

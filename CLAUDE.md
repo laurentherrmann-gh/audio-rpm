@@ -94,3 +94,12 @@
   (eval-rpm, eval-shifts) runs each car with them, as the page does.
 - The user runs this on a Retina Mac (devicePixelRatio 2). Test UI changes at deviceScaleFactor 2.
   Canvas CSS height comes from `data-h`; never read it back from the canvas element.
+- The HUD reader (`public/detectors/hud.js`, the page's `public/hud-worker.js`) reads the game's
+  instrument cluster from a picture: the arc's rpm (unsmoothed: the game smooths it ~100 ms), the gear
+  and speed digits (templates and each car's dial scale in `samples/dr2-hud.json`). `npm run hud`
+  learns and measures it on the pulls with HUD frames (`drive-all -- --pull --frames`), each car with
+  the other cars' templates; `-- --sound` compares it with the sound at each moment. Keep one dial
+  for all cars (the median): a fit on one car or one frame lands a few pixels off and the digits
+  fail. The HUD's speed is the driven wheels' (`samples/dr2-gearing.json` says which), smoothed like
+  the arc. While the page reads the HUD, the server sends its rpm, gear and speed (`hud` messages).
+

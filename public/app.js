@@ -175,12 +175,60 @@ function pickCar() {
 }
 function settingsChanged() {
   const prev = S; S = readSettings();
+  hudCar((carNow() ?? (heardCar ? carByKey(heardCar) : null))?.car);
   $('pd-algo-name').textContent = S.algo;
   if (!running) { drawTach(); return; }
   const simChanged = sim && (prev.simdrive !== S.simdrive || prev.idle !== S.idle || prev.redline !== S.redline);
   if (simChanged || prev.hop !== S.hop) { start(); return; }
   sendConfig();
 }
+
+// ---------- HUD video ----------
+// The game's picture (a capture card, or its window shared with the page) read by hud-worker.js: the
+// instrument cluster's rpm, gear and speed, sent to the server, which sends them to SimHub in place of
+// the sound's while they come.
+let hudWorker = null, hudStream = null, hudCars = null;
+async function listVideo() {
+  const sel = $('hud-source'), keep = store.get('hud-source', '');
+  const cams = navigator.mediaDevices?.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput') : [];
+  sel.innerHTML = '<option value="">HUD video: off</option><option value="window">HUD: share the game\'s window…</option>' +
+    cams.map((d, i) => `<option value="cam:${d.deviceId}">HUD: ${d.label || `video input ${i + 1}`}</option>`).join('');
+  if ([...sel.options].some(o => o.value === keep) && keep !== 'window') sel.value = keep;
+}
+function stopHud() {
+  hudStream?.getTracks().forEach(t => t.stop()); hudStream = null;
+  hudWorker?.terminate(); hudWorker = null;
+  $('hud-state').textContent = '';
+}
+async function startHud() {
+  stopHud();
+  const v = $('hud-source').value;
+  store.set('hud-source', v === 'window' ? '' : v);
+  if (!v) return;
+  if (typeof MediaStreamTrackProcessor === 'undefined') { setMsg('This browser cannot read video frames (MediaStreamTrackProcessor): use Chrome or Edge.'); $('hud-source').value = ''; return; }
+  try {
+    hudStream = v === 'window'
+      ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 }, audio: false })
+      : await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v.slice(4) }, frameRate: 60, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) { setMsg(`No HUD video: ${e.message}`); $('hud-source').value = ''; return; }
+  hudCars ??= await fetch('hud.json').then(r => r.json()).catch(() => ({ cars: {} }));
+  const track = hudStream.getVideoTracks()[0];
+  track.addEventListener('ended', () => { stopHud(); $('hud-source').value = ''; });
+  const readable = new MediaStreamTrackProcessor({ track }).readable;
+  hudWorker = new Worker('hud-worker.js', { type: 'module' });
+  hudWorker.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'hud-ended') { stopHud(); return; }
+    if (m.type !== 'hud') return;
+    $('hud-state').textContent = m.arc === null && m.gear === null
+      ? `HUD: no cluster seen (${m.size[0]}×${m.size[1]})`
+      : `HUD ${m.gear ?? '?'} · ${m.speed ?? '—'} km/h · ${m.rpm === null ? '—' : Math.round(m.rpm).toLocaleString('en')} rpm`;
+  };
+  hudWorker.postMessage({ type: 'init', readable, hud: hudCars, car: carNow()?.car ?? null, redline: S.redline, ws: `ws://${location.host}/ws` }, [readable]);
+  setMsg(`Reading the HUD from ${track.label || 'the video'}. The game's Instrument Cluster must be on (Options & Extras → Game Settings → OSD Settings: On (All Cameras)).`);
+}
+const hudCar = name => hudWorker?.postMessage({ type: 'car', car: name ?? null, redline: S.redline });
+$('hud-source').onchange = () => startHud();
 
 // ---------- inputs ----------
 const SIM_OPTIONS = '<optgroup label="Simulated engine (known RPM)">' +
@@ -774,5 +822,6 @@ document.querySelectorAll('canvas[data-h]').forEach(setupCanvas);
 connect();
 loadCars();
 listInputs(false);
+listVideo();
 drawTach();
 window.addEventListener('resize', () => { if (!running) drawTach(); });

@@ -33,6 +33,7 @@
     "tune": "node tools/tune.js",
     "game-values": "node tools/game-values.js",
     "gear-ratios": "node tools/gear-ratios.js",
+    "hud": "node tools/hud.js",
     "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {

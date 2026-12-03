@@ -56,3 +56,11 @@ Tools that fake DR2 telemetry for other games have shipped a stand-in `DirtRally
 If the page says **not found**, or the server stops with "port 8777 is already in use": another
 copy is still running (often from an earlier folder). `lsof -nP -iTCP:8777 -sTCP:LISTEN` shows it;
 `kill` its PID.
+
+## Gear and speed from the HUD
+
+With **HUD video** on (setup.md, "HUD video"), the packets carry the rpm, gear and speed the game's
+instrument cluster shows, while it is read: the speed (field 7, m/s) is the HUD's, the driven wheels'
+(as a real car's speedometer: it reads above the car's own while the wheels spin). Without it the
+speed field is 0, as before.
+

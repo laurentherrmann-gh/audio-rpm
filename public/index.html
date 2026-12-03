@@ -70,6 +70,8 @@
   <div class="panel bar">
     <h1>audio-rpm <span class="status" id="version" title="Version of the page and the server"></span></h1>
     <select id="source" title="Audio source"></select>
+    <select id="hud-source" title="HUD video: the game's picture, to read its instrument cluster (rpm, gear, speed). A capture card shows up as a camera; 'the game's window' asks which window to share. While it is read, SimHub gets its rpm, gear and speed in place of the sound's."><option value="">HUD video: off</option><option value="window">HUD: share the game's window…</option></select>
+    <span class="status slot" id="hud-state" title="What the HUD reader sees"></span>
     <label class="inline" title="DiRT Rally 2.0 car. Picking one sets its cylinder count, and idle and redline are remembered per car. Auto · recognise names the car from its sound, once npm run learn-cars has learned the cars.">car
       <select id="car" style="max-width:190px"><option value="">— none —</option><option value="auto" disabled>Auto · recognise (run learn-cars)</option></select></label>
     <span class="status slot" id="car-state" title="Car recognised from the sound"></span>

@@ -937,6 +937,56 @@ resembles a learned car can be taken for it (`unknown: 6` in `CAR_ID` sets how f
 simulated engines with no profile but a tone of the same kind were matched to some car), so use
 Auto · recognise for DiRT Rally 2.0 only.
 
+## Reading the HUD
+
+The game draws an instrument cluster in the lower right corner (OSD Settings → Instrument Cluster):
+a white arc filling a ring clockwise from 0 at the lower left (225°) to the dial's top at the lower
+right (−45°), the gear as one large digit, the speed as three digits (leading zeros greyed).
+`public/detectors/hud.js` reads it from a picture; `public/hud-worker.js` from the page's video;
+`npm run hud` learns and measures it on recordings with the HUD's frames (`drive-all -- --pull
+--frames`: the game's window recorded at 30 frames a second with the sound and the telemetry,
+`tools/mac/frames.swift`; docs/automation.md).
+
+**The dial.** Its place is found once from the white pixels near a ring (a circle fitted to them, a
+few times over). Every car has the same cluster: fitted car by car, the centres fall within 6 px of
+their median and the radii between 112 and 119 px; the reader uses the median for all (one car's own
+fit, a few pixels off, was enough to put the speed's digits half out of their boxes: speed right 4%
+with each car's own fit). The arc is followed along the ring from 0, a quarter of a degree at a time
+(about 9 rpm), until it stops. Its top is 8,000, 10,000 or 16,000 rpm, the next above the car's
+redline, on all 52 cars (a redline under 8,000: 8,000; 8,000 to 9,500: 10,000; the Speedcar's 15,265:
+16,000). **The game smooths it:** the arc is the rpm through a first-order lag of about 100 ms (a
+needle's inertia), so as shown it is 100 ms behind the game; the reader undoes it (the arc plus 100 ms
+× its slope since the frame before, nothing from later frames) and is then 35 ms behind.
+
+**The digits.** Each digit's box (placed relative to the dial's centre and radius) is sampled on a 10 ×
+16 grid, made zero-mean and unit-norm (a greyed zero matches a white one), and matched to templates by
+correlation. The templates are the mean of the moments whose digit is known from the telemetry: the
+gear where it is the same 0.4 s before and 0.1 s after; the speed where the number shown is the same
+whichever its delay. The speed has templates per position (the hundreds' zero is greyed, and a bright
+zero in the units, learned together with it, looked more like an eight). **The speed is the driven
+wheels'**, not the car's: a gearbox speedometer (the E30 at full throttle on gravel: 103 on the HUD,
+104 at the rear wheels, 84 for the car), as the HUD shows it smoothed like the arc (100 ms, then 30 ms
+late), and cut, not rounded.
+
+**Measured** on the 52 cars' pulls (from standing through every gear on full throttle, DirtFish), each
+car's digits read with the templates of the 51 others (`npm run hud`, `recordings/hud-results.md`):
+
+| | |
+|---|---|
+| rpm as the arc shows it | 100 ms behind the game, median error 5 rpm |
+| rpm unsmoothed | 35 ms behind, median error 7 rpm (12 rpm at each moment, the delay included) |
+| rpm right within 6% at each moment, delay included (`npm run hud -- --sound`) | **89%** (the sound on the same pulls: 49%; the dial where it is read, the sound where not: 90%) |
+| gear | right 99% of the moments it is steady |
+| speed | the number shown 78%, within 1.5 km/h 95% |
+
+The sound's 49% is low because a pull's revs move all the time and the sound reaches the page 110 ms
+after the game (CrossOver and BlackHole on this Mac); the HUD is 75 ms ahead of it. Where both are
+there, the HUD's rpm, gear and speed go to SimHub (server.js, while a reading is under 250 ms old) and
+the sound's otherwise. Not measured yet: real driving (stages, other cameras: the cockpit's own
+dashboard behind the cluster), and a capture card's picture (a 16:9 frame without a window's title
+bar: the dial at the same place relative to the picture's corner and height, to be checked; the
+reader looks for it again when it loses it).
+
 ## What the detector comparison found
 
 - **Original gyroball fails on engines.** Engines produce half-order tones, so the candidate at half

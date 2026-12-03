@@ -134,6 +134,25 @@ try {
   const recent = packets.filter(k => k.at >= started + 3000 && k.at < started + 8000); // steady running
   check('telemetry arrives over UDP as it is detected, not on a 60 Hz tick', recent.length / 5 > 75, `${Math.round(recent.length / 5)} packets/s`);
   check('telemetry carries rpm and gear', recent.some(k => k.rpm > 500) && packets.some(k => k.gear >= 1), `rpm ${Math.round(recent.at(-1)?.rpm ?? 0)}, gear ${recent.at(-1)?.gear}`);
+  // the HUD: the game's window (here a canvas showing a frame recorded from the game: the E30 in 5th
+  // at 74 km/h, the arc near 3,900 rpm) read by hud-worker.js, whose rpm, gear and speed go to SimHub
+  const frame = 'data:image/jpeg;base64,' + (await import('node:fs')).readFileSync(path.join(ROOT, 'test/ui/hud-frame.jpg')).toString('base64');
+  await p.evaluate(async src => {
+    const img = new Image(); img.src = src; await img.decode();
+    const c = document.createElement('canvas'); c.width = 1512; c.height = 860;
+    const g = c.getContext('2d');
+    const draw = () => { g.fillStyle = '#566'; g.fillRect(0, 0, 1512, 860); g.drawImage(img, 1089, 430, 423, 430); };
+    draw(); setInterval(draw, 33); // a canvas stream sends frames when it is drawn
+    const stream = c.captureStream(30);
+    navigator.mediaDevices.getDisplayMedia = async () => stream;
+  }, frame);
+  const hudFrom = Date.now();
+  await set('hud-source', 'window');
+  await p.waitForTimeout(2000);
+  const hudText = await text('hud-state'), fromHud = packets.filter(k => k.at > hudFrom + 1000);
+  check('the HUD is read from the game\'s picture', /^HUD 5 · 74 km\/h · [34],\d{3} rpm$/.test(hudText), hudText);
+  check('…and SimHub gets its gear, speed and rpm', fromHud.length > 20 && fromHud.every(k => k.gear === 5 && Math.abs(k.speed * 3.6 - 74) < 0.5 && k.rpm > 3000 && k.rpm < 5000),
+    `${fromHud.length} packets, last: gear ${fromHud.at(-1)?.gear}, ${((fromHud.at(-1)?.speed ?? 0) * 3.6).toFixed(1)} km/h, ${Math.round(fromHud.at(-1)?.rpm ?? 0)} rpm`);
   check('no errors in the page', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {
   await browser.close();

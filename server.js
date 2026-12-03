@@ -50,6 +50,8 @@ const MOUNTS = [
   ['/', path.join(ROOT, 'public')],
 ];
 const CARS = path.join(ROOT, 'samples/dr2-cars.json');
+// the HUD reader's digit templates and each car's dial (npm run hud)
+const HUD_FILE = path.join(ROOT, 'samples/dr2-hud.json');
 // learned by `npm run learn-cars`; absent until then (the page then has no "Auto · recognise")
 const CAR_PROFILES = path.resolve(ROOT, process.env.CAR_PROFILES || 'samples/dr2/car-profiles.json');
 // Browsers can't resolve bare package names inside workers, so rewrite them when serving JS
@@ -68,6 +70,10 @@ const handler = async (req, res) => {
     let file;
     if (pathname === '/version.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(VERSION)); return; }
     if (pathname === '/cars.json') file = CARS; // the car picker's list
+    else if (pathname === '/hud.json') {
+      file = HUD_FILE;
+      if (!existsSync(file)) { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end('{"cars":{}}'); return; }
+    }
     else if (pathname === '/car-profiles.json') {
       file = CAR_PROFILES;
       if (!existsSync(file)) { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end('{"cars":{}}'); return; }
@@ -88,7 +94,22 @@ const handler = async (req, res) => {
 const servers = HTTP_HOSTS.map(() => http.createServer(handler));
 
 // ---- telemetry state (latest values from the page) ----
-const state = { rpm: 0, maxRpm: 7500, idleRpm: 900, maxGears: 6, gear: 0, source: '', updated: 0 };
+const state = { rpm: 0, maxRpm: 7500, idleRpm: 900, maxGears: 6, gear: 0, speed: 0, source: '', updated: 0 };
+// the HUD as the page reads it from the picture (public/hud-worker.js): while fresh, its rpm, gear and
+// speed go out in place of the sound's (the dial is the game's own rpm; the sound's gear is counted)
+const hud = { rpm: null, gear: null, speed: null, at: 0 };
+const HUD_FRESH_MS = 250;
+/** The values to send: the sound's, with the HUD's in their place while it is read. */
+function current() {
+  const fresh = Date.now() - hud.at < HUD_FRESH_MS;
+  return {
+    ...state,
+    rpm: fresh && hud.rpm != null ? hud.rpm : state.rpm,
+    gear: fresh && hud.gear != null ? hud.gear : state.gear,
+    speed: fresh && hud.speed != null ? hud.speed / 3.6 : 0,
+    updated: Math.max(state.updated, fresh ? hud.at : 0),
+  };
+}
 // each car's rev limits as the game sends them (npm run game-values): sent bit for bit for a known car
 const EXACT = (() => { try { return JSON.parse(readFileSync(new URL('./src/dr2-game-values.json', import.meta.url), 'utf8')).cars; } catch { return null; } })();
 const num = (v, lo, hi, fallback) => (Number.isFinite(v) && v >= lo && v <= hi ? v : fallback);
@@ -105,6 +126,14 @@ wss.on('connection', ws => {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (m.type === 'udp') { udpOn = Boolean(m.enabled); console.log(`UDP output ${udpOn ? 'ON' : 'paused'}`); return; }
+    if (m.type === 'hud') {
+      hud.rpm = m.rpm == null ? null : num(m.rpm, 0, 30000, null);
+      hud.gear = m.gear == null ? null : num(m.gear, -1, 10, null);
+      hud.speed = m.speed == null ? null : num(m.speed, 0, 999, null);
+      hud.at = Date.now();
+      if (hud.at - lastSent >= 1000 / MAX_HZ) send();
+      return;
+    }
     if (m.type !== 'rpm') return;
     state.rpm = num(m.rpm, 0, 30000, 0);
     state.maxRpm = num(m.maxRpm, 1000, 30000, state.maxRpm);
@@ -123,8 +152,9 @@ const t0 = Date.now();
 let sent = 0, sentLastSecond = 0, lastError = '', lastSent = 0;
 
 function send() {
-  if (!udpOn || Date.now() - state.updated > STALE_MS) return;
-  const pkt = buildDr2Packet({ time: (Date.now() - t0) / 1000, ...state }, { rpmDivisor: RPM_DIVISOR, exact: EXACT });
+  const now = current();
+  if (!udpOn || Date.now() - now.updated > STALE_MS) return;
+  const pkt = buildDr2Packet({ time: (Date.now() - t0) / 1000, ...now }, { rpmDivisor: RPM_DIVISOR, exact: EXACT });
   udp.send(pkt, SIMHUB_PORT, SIMHUB_HOST, err => { if (err) lastError = err.message; });
   sent++; lastSent = Date.now();
 }
@@ -135,7 +165,7 @@ setInterval(() => {
   sentLastSecond = sent; sent = 0;
   const status = JSON.stringify({
     type: 'status', udp: udpOn, target: `${SIMHUB_HOST}:${SIMHUB_PORT}`, packetsPerSec: sentLastSecond,
-    rpm: Math.round(state.rpm), source: state.source, error: lastError, commit: VERSION.commit, build: VERSION.build,
+    rpm: Math.round(current().rpm), source: Date.now() - hud.at < HUD_FRESH_MS ? 'hud' : state.source, error: lastError, commit: VERSION.commit, build: VERSION.build,
   });
   for (const c of wss.clients) if (c.readyState === 1) c.send(status);
 }, 1000);
