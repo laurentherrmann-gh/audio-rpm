@@ -25,7 +25,8 @@
     "reference-rpm": "node tools/reference-rpm.js",
     "record": "node tools/record.js",
     "eval-recording": "node tools/eval-recording.js",
-    "probe": "node tools/probe.js"
+    "probe": "node tools/probe.js",
+    "drive-car": "node tools/drive-car.js"
   },
   "dependencies": {
     "pitch-detection": "^1.0.0",

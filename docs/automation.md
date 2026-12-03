@@ -65,10 +65,39 @@ npm run probe -- revs --port 20778
   key to `CANDIDATES` in `tools/lib/drive.js`.
 - text: are the car names and menu items read correctly (CrossOver renders the game; Vision may misread
   its font)? If not, menus are driven blind by key sequences instead.
-- revs: if holds are within ±3% at least 80% of the time, Tier A works as planned. If the revs swing,
-  tune `holdRevs` (`band`, `lead`) on the real game, not the simulated one.
+- revs: holds within ±150 rpm at least 70% of the time are enough: the recording pairs the sound with
+  the game's rpm at each moment, not with the target. If the revs swing, tune `holdRevs` (`band`,
+  `lead`) on the real game, not the simulated one.
+
+What the probes found on the real game (BMW E30, French AZERTY keyboard, 3 December 2026):
+
+- The keyboard throttle is on or off, and the revs rise fast and fall slowly: every hold settled
+  400-470 rpm above its target, ±120-160. `holdRevs` now learns that offset (`trim`) and aims below
+  by it, passing it from hold to hold: the holds then sat within 10 rpm of the target, ±115-160.
+- With an automatic gearbox the brake key reverses at a standstill and the telemetry reports it as
+  throttle; there is no neutral either. Tier A needs the **manual** gearbox.
+- The game stalls for a moment now and then (clock stopped): the probes wait up to 3 s for it.
+
+## Tier A: one car, one camera
+
+Car standing in Free Roam (DirtFish), manual gearbox, the camera chosen; nothing else holding port
+20777. In Terminal:
+
+```
+npm run drive-car -- --car "BMW E30" --camera chase
+```
+
+It starts `npm run record` (which takes the game's port and forwards to 20778, where the script
+listens), gives `--wait` s (10) to bring the game to the front, checks that the game's idle and max rpm
+are the car's (`samples/dr2-cars.json`, within 3%: else another car is in the game), and then, in
+neutral (`tierA` in `tools/lib/drive.js`, about 2 minutes): idle 8 s, a warm-up hold at 3,000 (learns
+the offset), a hold every thousand from 2,000 to 90% of the redline (4 s each), a sweep up and down
+over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle. It stops at once if the
+game leaves the front. Besides the recording it writes `<recording>.drive.json`: each step with the
+game's clock at its start and end (`game_time_s` in the telemetry CSV) and what it reached.
+`--no-record` drives without recording.
 
 ## Next
 
-Tier A script (`tools/drive-car.js`), then the menu loop, then learning the curve per car from
-recordings and using it in the page.
+Run Tier A on the BMW E30 (each camera), learn the curve from it, then the menu loop, then the curve
+per car in the page.

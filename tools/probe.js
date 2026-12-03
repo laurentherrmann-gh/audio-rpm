@@ -51,21 +51,6 @@ async function openKeys() {
   return keys;
 }
 
-/**
- * The app in front must be the game, and stay so: keys go to whatever is in front. Returns a guard
- * that throws once another app (a terminal, a picker that opened) has taken the front.
- */
-async function gameInFront(keys) {
-  const game = await keys.front();
-  if (/terminal|iterm|warp|ghostty|code|claude|finder/i.test(game.name)) {
-    console.error(`${game.name} is in front, not the game: no keys sent.`); keys.close(); process.exit(1);
-  }
-  console.log(`Sending keys to ${game.name} (pid ${game.pid}).`);
-  return async () => {
-    const now = await keys.front();
-    if (now.pid !== game.pid) { keys.releaseAll(); throw new Error(`${now.name} came in front of ${game.name}: stopped, no more keys sent`); }
-  };
-}
 
 if (what === 'keys') {
   const tele = await telemetry(), keys = await openKeys();
@@ -73,7 +58,8 @@ if (what === 'keys') {
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry: is the game in front, out of the pause menu, with the udp line set?'); keys.close(); tele.close(); process.exit(1); }
-  const guard = await gameInFront(keys), label = (await import('./lib/mac.js')).keyLabel();
+  const { gameInFront, keyLabel } = await import('./lib/mac.js');
+  const guard = await gameInFront(keys), label = keyLabel();
   let found;
   try { found = await findBindings({ keys, tele, log: s => console.log(s), label, guard }); } catch (e) {
     console.error(`\n${e.message}. Nothing saved.`); keys.close(); tele.close(); process.exit(1);
@@ -102,7 +88,7 @@ if (what === 'keys') {
   await countdown();
   await sleep(500);
   if (!tele.live()) { console.error('No running game on the telemetry.'); keys.close(); tele.close(); process.exit(1); }
-  const guard = await gameInFront(keys);
+  const guard = await (await import('./lib/mac.js')).gameInFront(keys);
   if (!(await toNeutral({ keys, tele, gearDown: b.gearDown.key }))) console.log(`Could not reach neutral (gear ${tele.latest.gear}): revving anyway.`);
   const max = tele.latest.maxRpm, targets = opt('targets') ? opt('targets').split(',').map(Number) : [];
   if (!targets.length) for (let r = 2000; r <= 0.8 * max; r += 1000) targets.push(r);
@@ -113,12 +99,12 @@ if (what === 'keys') {
     await guard();
     const r = await holdRevs({ keys, tele, throttle: b.throttle.key, target, trim });
     rows.push(r); trim = r.trim;
-    console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±3% ${(100 * r.within3).toFixed(0)}% of the time · aimed ${Math.round(r.trim)} below`);
+    console.log(`${String(target).padStart(5)} rpm: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} · within ±150 rpm ${(100 * r.within150).toFixed(0)}% of the time · aimed ${Math.round(r.trim)} below`);
     await sleep(1500);
   }
   keys.close(); tele.close();
-  const good = rows.filter(r => r.within3 >= 0.8).length;
-  console.log(`\n${good} of ${rows.length} holds within ±3% at least 80% of the time${good === rows.length ? ': steady enough to map the sound curve.' : '. Send this to Claude.'}`);
+  const good = rows.filter(r => r.within150 >= 0.7).length;
+  console.log(`\n${good} of ${rows.length} holds within ±150 rpm at least 70% of the time${good === rows.length ? ': steady enough to map the sound curve (the recording pairs the sound with the game\'s rpm at each moment, not with the target).' : '. Send this to Claude.'}`);
 } else {
   console.log('npm run probe -- keys | text | revs   (see the top of tools/probe.js)');
 }

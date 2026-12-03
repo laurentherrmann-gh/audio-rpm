@@ -53,6 +53,22 @@ export class Keys {
 }
 
 /**
+ * The app in front must be the game, and stay so: keys go to whatever is in front. Returns a guard
+ * that throws once another app (a terminal, a picker that opened) has taken the front.
+ */
+export async function gameInFront(keys) {
+  const game = await keys.front();
+  if (/terminal|iterm|warp|ghostty|code|claude|finder/i.test(game.name)) {
+    console.error(`${game.name} is in front, not the game: no keys sent.`); keys.close(); process.exit(1);
+  }
+  console.log(`Sending keys to ${game.name} (pid ${game.pid}).`);
+  return async () => {
+    const now = await keys.front();
+    if (now.pid !== game.pid) { keys.releaseAll(); throw new Error(`${now.name} came in front of ${game.name}: stopped, no more keys sent`); }
+  };
+}
+
+/**
  * What the keys type on this Mac's keyboard layout. Keys are sent by position and named after a
  * QWERTY keyboard (KEYCODES); on AZERTY (French, Belgian) the key at QWERTY W types Z, and so on.
  */

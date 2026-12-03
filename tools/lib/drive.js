@@ -130,30 +130,100 @@ export async function toNeutral({ keys, tele, gearDown, tries = 8 }) {
 /**
  * Hold the revs at `target` with an on/off key (a keyboard throttle): press when the revs, carried on
  * by their rate of change for `lead` s, fall below the band, let go when they rise above it.
- * @returns {Promise<{ target:number, mean:number, within3:number, sd:number, n:number, trim:number }>} over the last
- *   `judge` share of the hold: mean rpm, share of packets within ±3% of the target, spread
+ * `target` is an rpm, or a function of the seconds since the start (a sweep).
+ * `trim`: how far above the target the revs settle (the game's lag on the key, and revs that rise fast
+ * and fall slowly: 400-470 rpm on the BMW E30); aimed below by that much, learned on the way (`learn`
+ * per second, once the target is first reached) and passed on to the next hold.
+ * @returns {Promise<{ target:number|string, mean:number, within3:number, within150:number, sd:number, n:number, trim:number }>}
+ *   over the last `judge` share of the hold: mean rpm, share of packets within ±3% and within ±150 rpm
+ *   of the target, spread (around the target for a sweep)
  */
 export async function holdRevs({ keys, tele, throttle, target, seconds = 4, band = 0.01, lead = 0.06, judge = 0.6, trim = 0, learn = 2 }) {
+  const at = typeof target === 'function' ? target : () => target;
   let pressed = false, prev = null, reached = false;
   const seen = [], t0 = performance.now() / 1000;
-  // `trim`: how far above the target the revs settle (the game's lag on the key); aimed below by that
-  // much, learned on the way (`learn` per second, once the target is first reached) and passed on.
   const stop = tele.onPacket((p, w) => {
     const dt = prev && w > prev.w ? w - prev.w : 0;
     const slope = dt ? (p.rpm - prev.rpm) / dt : 0;
     prev = { w, rpm: p.rpm };
-    if (p.rpm >= target) reached = true;
-    if (reached) trim = Math.max(-0.2 * target, Math.min(0.2 * target, trim + learn * dt * (p.rpm - target)));
-    const aim = target - trim, ahead = p.rpm + slope * lead;
+    const T = at(w - t0);
+    if (p.rpm >= T) reached = true;
+    if (reached) trim = Math.max(-0.2 * T, Math.min(0.2 * T, trim + learn * dt * (p.rpm - T)));
+    const aim = T - trim, ahead = p.rpm + slope * lead;
     if (!pressed && ahead < aim * (1 - band)) { keys.down(throttle); pressed = true; }
     else if (pressed && ahead > aim * (1 + band)) { keys.up(throttle); pressed = false; }
-    seen.push({ t: w - t0, rpm: p.rpm });
+    seen.push({ t: w - t0, rpm: p.rpm, T });
   });
   await sleep(seconds * 1000);
   stop();
   if (pressed) keys.up(throttle);
-  const late = seen.filter(s => s.t >= seconds * (1 - judge)).map(s => s.rpm), n = late.length;
-  const mean = late.reduce((a, b) => a + b, 0) / Math.max(1, n);
-  const sd = Math.sqrt(late.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n));
-  return { target, mean, within3: late.filter(r => Math.abs(r / target - 1) <= 0.03).length / Math.max(1, n), sd, n, trim };
+  const late = seen.filter(s => s.t >= seconds * (1 - judge)), n = Math.max(1, late.length);
+  const mean = late.reduce((a, s) => a + s.rpm, 0) / n;
+  const fixed = typeof target !== 'function';
+  const sd = Math.sqrt(late.reduce((a, s) => a + (s.rpm - (fixed ? mean : s.T)) ** 2, 0) / n);
+  return {
+    target: fixed ? target : 'sweep', mean, sd, n: late.length, trim,
+    within3: late.filter(s => Math.abs(s.rpm / s.T - 1) <= 0.03).length / n,
+    within150: late.filter(s => Math.abs(s.rpm - s.T) <= 150).length / n,
+  };
+}
+
+/** A throttle tap of `ms`, then `rest` s off: the highest rpm it reached. */
+export async function blip({ keys, tele, throttle, ms, rest = 2.5 }) {
+  keys.tap(throttle, ms);
+  await sleep(rest * 1000);
+  return { ms, peak: Math.max(...tele.since(rest).map(p => p.rpm)) };
+}
+
+/** Throttle held `seconds` (into the limiter, in neutral), then `rest` s off. */
+export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
+  keys.down(throttle);
+  await sleep(seconds * 1000);
+  const held = tele.since(seconds / 2).map(p => p.rpm);
+  keys.up(throttle);
+  await sleep(rest * 1000);
+  return { peak: Math.max(...held), mean: held.reduce((a, b) => a + b, 0) / Math.max(1, held.length) };
+}
+
+/**
+ * Tier A (docs/automation.md): standing, in neutral, the whole rev range for the sound → rpm curve.
+ * Idle, a warm-up hold (learns the trim), a hold every thousand from 2,000 to 90% of the redline, a
+ * slow sweep up and down, blips, the limiter, idle. `scale` shortens every duration (the tests).
+ * Each step is returned with the game's clock at its start and end (`game_time_s` in the recording's
+ * telemetry), and what it reached.
+ * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
+ */
+export async function tierA({ keys, tele, bind, redline, log = () => {}, guard = async () => {}, scale = 1 }) {
+  const throttle = bind.throttle.key, steps = [], S = s => s * scale;
+  const run = async (step, fn) => {
+    await guard();
+    if (!tele.live()) throw new Error('the game is not sending, or is paused');
+    const from = tele.latest.time, r = (await fn()) ?? {};
+    steps.push({ step, from, to: tele.latest.time, ...r });
+    return r;
+  };
+  if (!(await toNeutral({ keys, tele, gearDown: bind.gearDown.key }))) throw new Error(`could not reach neutral (gear ${tele.latest.gear}): Tier A revs standing, in neutral`);
+  const top = 0.9 * redline, fmt = r => `${Math.round(r.mean)} ± ${Math.round(r.sd)}, within ±150 rpm ${(100 * r.within150).toFixed(0)}%`;
+  await run('idle', async () => { await sleep(S(8000)); const r = tele.since(S(6)).map(p => p.rpm); return { mean: r.reduce((a, b) => a + b, 0) / Math.max(1, r.length) }; });
+  log(`idle ${Math.round(steps.at(-1).mean)} rpm`);
+  let trim = 0;
+  const hold = async (step, target, seconds) => {
+    const r = await run(step, () => holdRevs({ keys, tele, throttle, target, seconds: S(seconds), trim }));
+    trim = r.trim;
+    await sleep(S(1500));
+    return r;
+  };
+  await hold('warm-up', 3000, 3);
+  for (let t = 2000; t <= top; t += 1000) log(`hold ${t}: ${fmt(await hold(`hold ${t}`, t, 4))}`);
+  const lo = 1500, sweep = S(12);
+  log(`sweep up: ${fmt(await hold('sweep up', s => lo + (top - lo) * Math.min(1, s / sweep), 12))}`);
+  log(`sweep down: ${fmt(await hold('sweep down', s => top - (top - lo) * Math.min(1, s / sweep), 12))}`);
+  for (const ms of [100, 200, 400, 100, 200, 400]) {
+    const r = await run(`blip ${ms} ms`, () => blip({ keys, tele, throttle, ms, rest: Math.max(S(2.5), ms / 1000 + 0.5) }));
+    log(`blip ${ms} ms: up to ${Math.round(r.peak)} rpm`);
+  }
+  const lim = await run('limiter', () => limiter({ keys, tele, throttle, seconds: Math.max(1, S(3)), rest: S(4) }));
+  log(`limiter: ${Math.round(lim.mean)} rpm (peak ${Math.round(lim.peak)})`);
+  await run('idle', () => sleep(S(5000)));
+  return steps;
 }

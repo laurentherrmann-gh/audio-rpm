@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Telemetry, findBindings, holdRevs, toNeutral } from '../tools/lib/drive.js';
+import { Telemetry, findBindings, holdRevs, tierA, toNeutral } from '../tools/lib/drive.js';
 
 /**
  * A stand-in for the game: keys go in, packets come out 60 times a second. A keyboard throttle
@@ -12,7 +12,11 @@ function fakeGame({ bind = { throttle: 'W', brake: 'S', left: 'A', right: 'D', u
   const s = { time: 0, rpm: idle, throttle: 0, brake: 0, steer: 0, gear: 1, maxGears: 6, idleRpm: idle, maxRpm: max, speed: 0 };
   const keys = {
     down: k => later(() => held.add(k)), up: k => later(() => held.delete(k)),
-    tap: k => { if (k === bind.up) s.gear = Math.min(6, s.gear + 1); if (k === bind.down) s.gear = Math.max(0, s.gear - 1); },
+    tap: (k, ms = 80) => {
+      if (k === bind.up) s.gear = Math.min(6, s.gear + 1);
+      else if (k === bind.down) s.gear = Math.max(0, s.gear - 1);
+      else { later(() => held.add(k)); setTimeout(() => later(() => held.delete(k)), ms); }
+    },
   };
   const dt = 1 / 60, timer = setInterval(() => {
     s.time += dt;
@@ -84,6 +88,25 @@ test('a game that takes the key late and whose revs fall slowly (the real one he
       trim = r.trim;
       assert.ok(Math.abs(r.mean / target - 1) < 0.015, `${target}: held at ${Math.round(r.mean)} ± ${Math.round(r.sd)} (without learning: ${Math.round(plain.mean)} at 4000)`);
     }
+  } finally { g.stop(); }
+});
+
+test('Tier A runs the whole program standing in neutral, each step stamped with the game clock', async () => {
+  const g = fakeGame({ keyLag: 50, fall: 1 });
+  await new Promise(r => setTimeout(r, 1200));
+  try {
+    const steps = await tierA({ keys: g.keys, tele: g.tele, bind: { throttle: { key: 'W' }, gearDown: { key: 'Q' } }, redline: 8900, scale: 0.1 });
+    assert.equal(g.tele.latest.gear, 0, 'in neutral');
+    assert.deepEqual(steps.map(s => s.step), ['idle', 'warm-up', ...[2, 3, 4, 5, 6, 7, 8].map(k => `hold ${k}000`), 'sweep up', 'sweep down',
+      ...[100, 200, 400, 100, 200, 400].map(ms => `blip ${ms} ms`), 'limiter', 'idle']);
+    for (let i = 0; i < steps.length; i++) {
+      assert.ok(steps[i].to > steps[i].from, `${steps[i].step} takes game time`);
+      if (i) assert.ok(steps[i].from >= steps[i - 1].to, 'in order');
+    }
+    assert.ok(Math.abs(steps[0].mean - 1100) < 50, `idle ${steps[0].mean}`);
+    assert.ok(steps.find(s => s.step === 'limiter').peak > 8500, 'the limiter is reached');
+    const blips = steps.filter(s => s.step.startsWith('blip')).slice(0, 3).map(s => s.peak);
+    assert.ok(blips[0] < blips[1] && blips[1] < blips[2], `longer blips rev higher: ${blips.map(Math.round)}`);
   } finally { g.stop(); }
 });
 
