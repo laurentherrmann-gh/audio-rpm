@@ -7,6 +7,8 @@
 //   npm run drive-all -- --all                                       every car in recordings/cars-in-game.json
 //   npm run drive-all -- --all --from 12                             from the 12th in the game's list
 //
+//   --all skips the cars already recorded on every camera asked (a Tier A .drive.json without error);
+//   --redo takes them again. --minutes N starts no car after N minutes (one car takes about 2).
 //   --cameras LIST   cameras to record per car (chase-far,cockpit: one outside, one inside; the curve is
 //                    the car's, the tone maps split outside/inside: docs/automation.md, "Cameras")
 //   --port N         the game's telemetry port (20777); the recorder gets the packets on N+1
@@ -15,7 +17,7 @@
 // catalogue) and recordings/cameras/refs.json (npm run probe -- cameras). A car's camera pictures are
 // kept as recordings/cameras/<car>.json the first time. Writes the recordings as drive-car does, and a
 // log of the run in recordings/drive-all-<time>.json.
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { sleep, tierA } from './lib/drive.js';
 import { Menus, matchCar } from './lib/menus.js';
@@ -34,6 +36,17 @@ if (argv.includes('--all')) todo = inGame.filter(c => c.at >= Number(opt('from',
 else if (opt('cars')) todo = opt('cars').split(',').map(s => { const m = matchCar(s.trim(), inGame.map(c => c.car)); return inGame.find(c => c.car === m.car); });
 else { console.error('Which cars? --cars "Peugeot 205 GTI,Lancia Stratos" or --all'); process.exit(1); }
 todo = todo.map(c => ({ ...c, spec: list.find(l => l.car === c.car), key: slug(c.car) }));
+if (argv.includes('--all') && !argv.includes('--redo')) {
+  // the cars whose every camera asked has a finished Tier A recording
+  const recDir = path.join(ROOT, 'recordings'), have = new Set();
+  for (const f of readdirSync(recDir).filter(f => f.endsWith('.drive.json'))) {
+    try { const d = JSON.parse(readFileSync(path.join(recDir, f), 'utf8')); if (d.program === 'tier-a' && !d.error && d.steps?.length) have.add(`${d.car}|${d.camera}`); } catch { /* not one */ }
+  }
+  const skip = todo.filter(c => cameras.every(cam => have.has(`${c.car}|${cam}`)));
+  if (skip.length) console.log(`Already recorded, skipped: ${skip.map(c => c.car).join(', ')}.`);
+  todo = todo.filter(c => !skip.includes(c));
+}
+const budget = Number(opt('minutes', Infinity)) * 60000;
 
 const shotFile = path.join(CAMERA_DIR, 'now.jpg'), t0 = Date.now(), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const logFile = path.join(ROOT, 'recordings', `drive-all-${stamp}.json`), done = [];
@@ -65,7 +78,19 @@ try {
   const menus = new Menus({ keys, guard, read: () => mac.screenText(menuShot), log: s => { say(s); if (/waiting/.test(s)) try { copyFileSync(menuShot, path.join(ROOT, 'recordings', 'menus', `wait-${Math.round((Date.now() - t0) / 1000)}.png`)); } catch { /* none yet */ } } });
   const pressCamera = async () => { await guard(); keys.tap(bind.camera.key, 90); };
 
+  // back to the main menu from wherever the game is: driving (quit), the service area (Start, then
+  // quit: it has no other way back), or a menu (Escape)
+  const toMain = async () => {
+    const { screen } = menus.now();
+    if (screen === 'main') return;
+    if (screen === 'service') { await menus.startFromService(() => tele.live(), 60); await sleep(500); return menus.quitToMain(); }
+    if (screen === null && tele.live()) return menus.quitToMain();
+    return menus.backToMain();
+  };
+  await toMain();
+
   for (const [i, car] of todo.entries()) {
+    if (Date.now() - t0 > budget - 120000 && i) { console.log(`\n${opt('minutes')} minutes: no more cars (next: npm run drive-all -- --all).`); break; }
     const entry = { car: car.car, at: car.at, started: new Date().toISOString(), recordings: [], error: null };
     done.push(entry);
     console.log(`\n== ${car.car} (${i + 1} of ${todo.length}, place ${car.at} in the game's list)`);
@@ -103,7 +128,7 @@ try {
         say(`${camera}: recording`);
         const rec = await startRecorder({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
         let steps = [], stepError = null;
-        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: i === todo.length - 1 && j === cameras.length - 1, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
+        try { steps = await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
         keys.releaseAll();
         const base = await rec.stop();
         if (base) {
@@ -119,11 +144,7 @@ try {
       entry.error = e.message;
       say(`${car.car}: stopped: ${e.message}`);
       // back to the main menu for the next car, if the screen allows; else stop
-      try {
-        const { screen } = menus.now();
-        if (tele.live() && screen === null) await menus.quitToMain();
-        else await menus.backToMain();
-      } catch (e2) { fatal = `could not get back to the main menu (${e2.message})`; break; }
+      try { await toMain(); } catch (e2) { fatal = `could not get back to the main menu (${e2.message})`; break; }
     }
     entry.seconds = Math.round((Date.now() - Date.parse(entry.started)) / 1000);
     writeFileSync(logFile, JSON.stringify({ cameras, cars: done }, null, 1) + '\n');

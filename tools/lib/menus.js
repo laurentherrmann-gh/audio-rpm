@@ -31,8 +31,9 @@ export function screenOf(lines) {
   if (/VEHICLE SELECT/.test(all)) return 'vehicle';
   if (/ONDI?T[I1]?ONS SELECT|STAGE CONDITIONS/.test(all)) return 'conditions'; // the title's red letters are often misread ("AEONDITONS")
   if (/PAUSE MENU|RECOVER VEHICLE/.test(all)) return 'pause'; // before the service area: it offers "Return to Service Area"
-  if (/SERVICE AREA/.test(all)) return 'service';
-  if (/MAIN MENU/.test(all)) return 'main';
+  if (/SERVICE AREA|TUNE VEHICLE/.test(all)) return 'service'; // its red title is not always read
+  if (/(?<!TO )MAIN MENU/.test(all)) return 'main'; // not the service area's "Quit to Main Menu"
+  if (/FREE ROAM/.test(all) && /RACENET CLUBS|TIME TRIAL/.test(all)) return 'main'; // by its tiles: the red title is read "MAIN ME U"
   return null;
 }
 

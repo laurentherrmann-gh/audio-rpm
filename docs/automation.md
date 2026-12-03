@@ -211,6 +211,18 @@ First runs (3 December 2026): 7 cars, 2 recordings each, 103-119 s a car (Peugeo
 Stratos, Subaru Impreza 1995, Mini Cooper S, Ford Escort Mk II, Ford Fiesta Rallycross (Mk7), Lancia
 Delta S4): all 52 would take about 1h45.
 
+Batches: `-- --all --minutes 30` skips the cars already recorded and starts none after the time. The
+first (3 December 2026) did 13 more cars in 3 runs; what stopped the first two: the menus' red titles
+misread ("MAIN ME U", the service area's), and the service area's "Quit to Main Menu" read as the main
+menu. Screens are now told by their other words too (the main menu by its tiles), and a run starts or
+goes on from the service area (Start, then quit). 20 of the 52 cars are recorded.
+
+The curve, chase-far against cockpit (each recording scored with the other's curve, revs steady):
+Delta S4 91/87%, 205 GTI 70/67, Mini 69/59, Fiesta RX Mk7 65/55, Escort Mk II 57/54, Impreza 1995
+22/20, Stratos 3/27. A camera's curve holds on the other; where a car is poor it is poor on both, so
+the detectors are what fails there (the Stratos's V6, the Impreza's flat four), and at idle (the Mini
+and the Escort read their idle on another tone on one camera).
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
