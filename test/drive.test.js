@@ -97,15 +97,15 @@ test('Tier A runs the whole program standing in neutral, each step stamped with 
   try {
     const steps = await tierA({ keys: g.keys, tele: g.tele, bind: { throttle: { key: 'W' }, brake: { key: 'S' }, gearDown: { key: 'Q' } }, redline: 8900, scale: 0.1 });
     assert.equal(g.tele.latest.gear, 0, 'in neutral');
-    assert.deepEqual(steps.map(s => s.step), ['idle', 'warm-up', ...[2, 3, 4, 5, 6, 7, 8].map(k => `hold ${k}000`), 'sweep up', 'sweep down',
-      ...[100, 200, 400, 100, 200, 400].map(ms => `blip ${ms} ms`), 'limiter', 'idle', 'end signal']);
+    assert.deepEqual(steps.map(s => s.step), ['idle', 'warm-up', ...[2, 3, 4, 5, 6, 7, 8].map(k => `hold ${k}000`), 'sweep down', 'sweep up',
+      ...[100, 200, 400].map(ms => `blip ${ms} ms`), 'limiter', 'idle', 'end signal']);
     for (let i = 0; i < steps.length; i++) {
       assert.ok(steps[i].to > steps[i].from, `${steps[i].step} takes game time`);
       if (i) assert.ok(steps[i].from >= steps[i - 1].to, 'in order');
     }
     assert.ok(Math.abs(steps[0].mean - 1100) < 50, `idle ${steps[0].mean}`);
     assert.ok(steps.find(s => s.step === 'limiter').peak > 8500, 'the limiter is reached');
-    const blips = steps.filter(s => s.step.startsWith('blip')).slice(0, 3).map(s => s.peak);
+    const blips = steps.filter(s => s.step.startsWith('blip')).map(s => s.peak);
     assert.ok(blips[0] < blips[1] && blips[1] < blips[2], `longer blips rev higher: ${blips.map(Math.round)}`);
   } finally { g.stop(); }
 });

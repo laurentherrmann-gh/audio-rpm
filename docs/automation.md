@@ -103,10 +103,12 @@ frontmost` did nothing for CrossOver's window) and puts the terminal back when d
 while its clock is stopped the script presses Enter (Resume), twice at most. (Without the game
 found, `--wait` s to bring it by hand.) It checks that the game's idle and max rpm
 are the car's (`samples/dr2-cars.json`, within 3%: else another car is in the game), and then, in
-neutral (`tierA` in `tools/lib/drive.js`, about 2 minutes): idle 8 s, a warm-up hold at 3,000 (learns
-the offset), a hold every thousand from 2,000 to 90% of the redline (4 s each), a sweep up and down
-over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle, and 5 brake presses to show
-in the game that it is over (brake lights; the revs do not move in neutral). It stops at once if the
+neutral (`tierA` in `tools/lib/drive.js`, about 45 s; durations from the first run, where a new
+hold settled within 0.3-1 s and the revs were back at idle 1 s after a blip, 1.6 s after the
+limiter): idle 3 s, a warm-up hold at 3,000 (learns the offset), a hold every thousand from 2,000 to
+90% of the redline one straight after the other (2 s each), a sweep down and up over 6 s each, blips of
+100, 200, 400 ms, the limiter for 2 s, idle, and 5 brake presses to show in the game that it is over
+(brake lights; the revs do not move in neutral). It stops at once if the
 game leaves the front. Besides the recording it writes `<recording>.drive.json`: each step with the
 game's clock at its start and end (`game_time_s` in the telemetry CSV) and what it reached.
 `--no-record` drives without recording.
