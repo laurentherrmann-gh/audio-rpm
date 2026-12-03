@@ -16,6 +16,8 @@
 //   --device NAME     audio input to record (BlackHole 2ch); read by tools/mac/capture.swift on the Mac
 //   --ffmpeg          read it with ffmpeg instead (on the Mac it lost a tenth of the sound)
 //   --seconds N       stop by itself after N s
+//   --frames          also the game window's lower right corner, where the HUD's instrument cluster is
+//                     (tools/mac/frames.swift, Mac only): .frames.bin, each frame stamped on the clock
 //   --out DIR         where to write (recordings/)
 //   --list            print the audio inputs ffmpeg sees, and stop
 //   --audio-cmd CMD   instead of ffmpeg on a device: a command that writes mono 32-bit float PCM at
@@ -94,6 +96,23 @@ const wav = openSync(base + '.wav', 'w');
 writeSync(wav, floatWavHeader(FS, 0));
 
 const t0 = performance.now(), wall = () => (performance.now() - t0) / 1000;
+// the HUD's pictures: each frame's capture time (wall-clock) made a time on this clock
+const frames = [];
+let frameProc = null;
+if (argv.includes('--frames')) {
+  const epoch0 = (performance.timeOrigin + t0) / 1000;
+  frameProc = spawn((await import('./lib/mac.js')).helper('frames'), [], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let fb = Buffer.alloc(0);
+  frameProc.stdout.on('data', d => {
+    fb = fb.length ? Buffer.concat([fb, d]) : d;
+    while (fb.length >= 12) {
+      const n = fb.readUInt32LE(8);
+      if (fb.length < 12 + n) break;
+      if (!stopping) frames.push({ w: fb.readDoubleLE(0) - epoch0, jpeg: Buffer.from(fb.subarray(12, 12 + n)) });
+      fb = fb.subarray(12 + n);
+    }
+  });
+}
 const clock = new ClockMap(FS), packets = [];
 let silentFor = 0;
 // Sound lost on the way in. With the game running, ffmpeg's input queue overflowed and dropped a
@@ -168,6 +187,7 @@ function stop(code) {
   stopping = true;
   clearInterval(status);
   try { audio.kill('SIGINT'); } catch { /* gone */ }
+  try { frameProc?.kill('SIGINT'); } catch { /* gone */ }
   try { sock.close(); out?.close(); } catch { /* closed */ }
   writeSync(wav, floatWavHeader(FS, samples), 0, 44, 0);
   closeSync(wav);
@@ -178,6 +198,15 @@ function stop(code) {
   let o = 0;
   for (const k of rows) { bin.writeDoubleLE(k.t, o); bin.writeUInt16LE(k.raw.length, o + 8); k.raw.copy(bin, o + 10); o += 10 + k.raw.length; }
   writeFileSync(base + '.telemetry.bin', bin);
+  if (frameProc) {
+    // the HUD's frames: [time in the sound, float64][length, uint32][JPEG]
+    const fr = frames.map(f => ({ t: clock.audioTime(f.w), jpeg: f.jpeg })).filter(f => f.t >= 0 && f.t <= seconds);
+    const fbin = Buffer.alloc(fr.reduce((a, f) => a + 12 + f.jpeg.length, 0));
+    let q = 0;
+    for (const f of fr) { fbin.writeDoubleLE(f.t, q); fbin.writeUInt32LE(f.jpeg.length, q + 8); f.jpeg.copy(fbin, q + 12); q += 12 + f.jpeg.length; }
+    writeFileSync(base + '.frames.bin', fbin);
+    console.log(`${fr.length} frames of the HUD.`);
+  }
   const lastP = rows.at(-1)?.p;
   writeFileSync(base + '.json', JSON.stringify({
     car: known?.car ?? carName, carKey: slug(known?.car ?? carName), camera, cylinders: known?.cylinders ?? null,

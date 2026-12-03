@@ -15,6 +15,7 @@
 //   --lead S         how far ahead the rev holding reads the revs (0.06 s; more for an engine that
 //                    revs fast, like the Speedcar Xtrem's)
 //   --pulse MS       hold the revs with taps of MS, not by holding the key (an engine that revs fast)
+//   --frames         also record the HUD's instrument cluster (npm run record --frames: .frames.bin)
 //
 // Needs recordings/keys.json (keys, cameras' order), recordings/cars-in-game.json (npm run probe --
 // catalogue) and recordings/cameras/refs.json (npm run probe -- cameras). A car's camera pictures are
@@ -43,7 +44,7 @@ if (argv.includes('--all') && !argv.includes('--redo')) {
   // the cars whose every camera asked has a finished Tier A recording
   const recDir = path.join(ROOT, 'recordings'), have = new Set();
   for (const f of readdirSync(recDir).filter(f => f.endsWith('.drive.json'))) {
-    try { const d = JSON.parse(readFileSync(path.join(recDir, f), 'utf8')); if (d.program === (argv.includes('--pull') ? 'pull' : 'tier-a') && !d.error && d.steps?.length) have.add(`${d.car}|${d.camera}`); } catch { /* not one */ }
+    try { const d = JSON.parse(readFileSync(path.join(recDir, f), 'utf8')); if (d.program === (argv.includes('--pull') ? 'pull' : 'tier-a') && !d.error && d.steps?.length && (!argv.includes('--frames') || existsSync(path.join(recDir, f.replace(/\.drive\.json$/, '.frames.bin'))))) have.add(`${d.car}|${d.camera}`); } catch { /* not one */ }
   }
   const skip = todo.filter(c => cameras.every(cam => have.has(`${c.car}|${cam}`)));
   if (skip.length) console.log(`Already recorded, skipped: ${skip.map(c => c.car).join(', ')}.`);
@@ -136,7 +137,7 @@ try {
         now = cameraNow(refs.refs);
         if (now !== camera) throw new Error(`asked for camera ${camera}, the screen shows ${now}`);
         say(`${camera}: recording`);
-        const rec = await startRecorder({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
+        const rec = await startRecorder({ car: car.car, camera, port: port + 1, frames: argv.includes('--frames'), log: s => console.log(s) });
         let steps = [], stepError = null;
         try { steps = pulling ? await pull({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, gears: Math.round(tele.latest.maxGears), guard, log: s => console.log('        ' + s) }) : await tierA({ keys, tele, bind, redline: car.spec?.redline ?? tele.latest.maxRpm, guard, endSignal: false, lead: Number(opt('lead', 0.06)), pulse: Number(opt('pulse', 0)), long, log: s => console.log('        ' + s) }); } catch (e) { stepError = e.message; }
         keys.releaseAll();

@@ -11,6 +11,7 @@ export const KEYCODES = {
   Return: 36, Tab: 48, Space: 49, Escape: 53, LeftShift: 56, LeftOption: 58, LeftControl: 59, RightShift: 60,
   Left: 123, Right: 124, Down: 125, Up: 126,
   Comma: 43, Period: 47, Slash: 44, Semicolon: 41, Quote: 39, LeftBracket: 33, RightBracket: 30,
+  F1: 122, F2: 120, F3: 99, F4: 118, F5: 96, F6: 97, F7: 98, F8: 100, F9: 101, F10: 109, F11: 103, F12: 111,
 };
 
 /**

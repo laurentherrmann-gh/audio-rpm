@@ -228,6 +228,19 @@ throttle on the gravel the driven wheels turn 7-28% faster than the car (median 
 the Camaro 43%, the Mustang 34%: speed from the sound is the car's when it cruises or coasts, and reads
 high while a powerful car pulls.
 
+`--frames` (with any program; `npm run record -- --frames` alone) also records the game window's lower
+right corner, where the HUD's instrument cluster is (the game's OSD Settings: Instrument Cluster
+On (All Cameras), so that every camera shows it): `tools/mac/frames.swift` (ScreenCaptureKit, the
+window only, 30 frames a second, at half the Retina scale, JPEG), each frame stamped with its capture
+time on the recording's clock, as the packets are: `.frames.bin`, [time in the sound, float64][length,
+uint32][JPEG]. Needs Screen Recording for Terminal. First look, the E30's pull (451 frames): the white
+arc of the dial runs from 0 at 225° to 10,000 rpm at −45°, 27° per 1,000 rpm (within 1%); read along
+the ring it follows the telemetry's rpm **smoothed by about 100 ms** (a needle's inertia, the game's)
+and is then 10 ms behind it (median error 33 rpm). Reading it as it is, it is 105 ms behind; undoing
+the smoothing (the arc plus 100 ms × its slope from the frame before) leaves it 25 ms behind with a
+median error of 47 rpm (p90 254). The sound, for comparison: 110 ms behind on this Mac. Next: each
+car's dial (`drive-all -- --all --pull --frames`), and the gear and speed digits.
+
 `--lead S` and `--pulse MS` change how the revs are held (tried on the
 Speedcar Xtrem, both worse).
 

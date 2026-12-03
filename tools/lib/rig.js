@@ -31,9 +31,9 @@ export async function listenGame(port = 20777, forward = true) {
  * line says "sound", not "no sound yet"); once more if it does not. stop() ends it and returns the
  * recording's path without extension, or null.
  */
-export async function startRecorder({ car, camera, port, log = console.log, tries = 2 }) {
+export async function startRecorder({ car, camera, port, frames = false, log = console.log, tries = 2 }) {
   let out = '';
-  const proc = spawn(process.execPath, [path.join(ROOT, 'tools/record.js'), '--car', car, '--camera', camera, '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(process.execPath, [path.join(ROOT, 'tools/record.js'), '--car', car, '--camera', camera, '--port', String(port), ...(frames ? ['--frames'] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
   proc.stdout.on('data', d => { out += d; });
   proc.stderr.on('data', d => { out += d; });
   const done = new Promise(res => proc.once('exit', res));
@@ -44,8 +44,8 @@ export async function startRecorder({ car, camera, port, log = console.log, trie
     log(`  The recorder got no sound:\n    ${out.trim().split('\n').join('\n    ')}`);
     // what it wrote is empty: away with it, so that learn-cars does not meet it
     const wrote = /Wrote (.+)\.wav/.exec(out)?.[1];
-    if (wrote) for (const ext of ['.wav', '.json', '.telemetry.bin', '.telemetry.csv']) try { unlinkSync(path.join(ROOT, wrote + ext)); } catch { /* not there */ }
-    if (tries > 1) { log('  Once more.'); return startRecorder({ car, camera, port, log, tries: tries - 1 }); }
+    if (wrote) for (const ext of ['.wav', '.json', '.telemetry.bin', '.telemetry.csv', '.frames.bin']) try { unlinkSync(path.join(ROOT, wrote + ext)); } catch { /* not there */ }
+    if (tries > 1) { log('  Once more.'); return startRecorder({ car, camera, port, frames, log, tries: tries - 1 }); }
     throw new Error('the recorder got no sound');
   }
   return {
@@ -53,7 +53,7 @@ export async function startRecorder({ car, camera, port, log = console.log, trie
       if (proc.exitCode === null) proc.kill('SIGINT');
       await done;
       const empty = /\b0 s of sound/.test(out);
-      const lines = empty ? out.trim().split('\n') : out.split('\n').filter(l => /s of sound|lost|No telemetry/.test(l));
+      const lines = empty ? out.trim().split('\n') : out.split('\n').filter(l => /s of sound|lost|No telemetry|frames of the HUD/.test(l));
       if (lines.length) log('  ' + lines.join('\n  '));
       const wrote = /Wrote (.+)\.wav/.exec(out)?.[1];
       return wrote ? path.join(ROOT, wrote) : null;
