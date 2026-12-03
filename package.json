@@ -26,7 +26,8 @@
     "record": "node tools/record.js",
     "eval-recording": "node tools/eval-recording.js",
     "probe": "node tools/probe.js",
-    "drive-car": "node tools/drive-car.js"
+    "drive-car": "node tools/drive-car.js",
+    "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {
     "pitch-detection": "^1.0.0",

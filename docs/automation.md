@@ -145,8 +145,33 @@ another before relying on it.
 The holds are looser on the inside cameras (±160-260 rpm against ±115-140): the game sends fewer
 packets there (about 59 a second against 76: it draws more), so the throttle is corrected less often.
 
+## Menus: from the main menu to a car in Free Roam
+
+Watched once (`npm run watch-menus`: every key, listen only, and a screenshot 0.6 s after each and every
+3 s; `recordings/menus/<time>/`, read with the OCR helper), the user taking the Peugeot 205 GTI into
+Free Roam and back, 3 December 2026:
+
+1. **Main menu**, Freeplay tab: 6 tiles, 3 × 2 (HISTORIC, CUSTOM, TIME TRIAL / FIA WORLD RALLYCROSS,
+   FREE ROAM, RACENET CLUBS). The highlighted tile has a white frame and a red subtitle: FREE ROAM's,
+   "EXPLORE DIRTFISH", is what OCR reads to know it is there. Escape here asks to exit the game
+   (answer NO).
+2. **Conditions select**: Free Roam, Washington, Mixed Dry (DirtFish). Down to CONFIRM (a white
+   button), Return.
+3. **Vehicle select**: the maker large (PEUGEOT), the model under it in red (205 GTI), "05 / 52": Right
+   and Left go through all 52 cars of this game, across the class tabs (H1, H2, H3 … at the top
+   follow the car). Return takes it.
+4. Loading (DirtFish, start time, weather), then the **service area**: Start is highlighted, Return.
+5. Driving. Back: Escape (pause menu), Up (wraps to Quit to Main Menu), Return, Up (YES), Return.
+
+The car is told from the screen by matching OCR's maker and model to `samples/dr2-cars.json`
+(bigrams): the 5 cars passed were all right despite OCR's slips ("0S 21", "EULVIA HF", "205 GT/");
+Mini Cooper S against Cooper SX1 is the closest call (0.61 against 0.57), which the telemetry
+(idle, max rpm, gears) settles once the car is out.
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
-66-92% against the game's rpm instead of 20-36%. Next: a second car (check the curve and the camera
-groups), then the menu loop (picking cars), then every car.
+66-92% against the game's rpm instead of 20-36%. Next: a catalogue run (into vehicle select, read the
+52 cars' names and places, back out, nothing driven), then the menu loop (each car: pick it, check it
+from the telemetry, Tier A outside and inside, back), then check the curve and the camera groups on
+the second car.
