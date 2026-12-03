@@ -10,6 +10,7 @@ export const KEYCODES = {
   O: 31, U: 32, I: 34, P: 35, L: 37, J: 38, K: 40, N: 45, M: 46,
   Return: 36, Tab: 48, Space: 49, Escape: 53, LeftShift: 56, LeftOption: 58, LeftControl: 59, RightShift: 60,
   Left: 123, Right: 124, Down: 125, Up: 126,
+  Comma: 43, Period: 47, Slash: 44, Semicolon: 41, Quote: 39, LeftBracket: 33, RightBracket: 30,
 };
 
 /**
@@ -17,10 +18,10 @@ export const KEYCODES = {
  * here: `findBindings` presses them one by one and keeps the one the telemetry answers to.
  */
 export const CANDIDATES = {
-  throttle: ['Up', 'W'],
-  brake: ['Down', 'S'],
-  steerLeft: ['Left', 'A'],
-  steerRight: ['Right', 'D'],
+  throttle: ['Up', 'W', 'Q'],
+  brake: ['Down', 'S', 'W'],
+  steerLeft: ['Left', 'A', 'Comma'],
+  steerRight: ['Right', 'D', 'M'],
   gearUp: ['E', 'X', 'A', 'LeftShift'],
   gearDown: ['Q', 'Z', 'LeftControl'],
 };
@@ -85,9 +86,18 @@ export async function findBinding({ keys, tele, kind, candidates, hold = 700, se
     const field = kind === 'steer' ? 'steer' : kind;
     keys.down(key);
     await sleep(hold);
-    const during = tele.since(hold / 2000).map(p => p[field]);
+    const held = tele.since(hold / 2000);
     keys.up(key);
     await sleep(settle);
+    // An automatic gearbox reverses on the brake key at a standstill, and the game then reports that
+    // key as throttle: a pedal read in reverse says nothing (the key is the brake).
+    const reversed = kind !== 'steer' && held.some(p => p.gear < 0);
+    if (reversed) {
+      log(`  ${label(key)}: the car reversed (automatic gearbox): this is the brake key${kind === 'brake' ? '  ✓' : ''}`);
+      if (kind === 'brake') return { key };
+      continue;
+    }
+    const during = held.map(p => p[field]);
     const peak = during.reduce((a, v) => (Math.abs(v) > Math.abs(a) ? v : a), 0);
     const ok = kind === 'steer' ? Math.abs(peak) >= 0.3 : peak >= 0.5;
     log(`  ${label(key)}: ${field} reached ${peak.toFixed(2)}${ok ? '  ✓' : ''}`);

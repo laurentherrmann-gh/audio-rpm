@@ -59,7 +59,7 @@ export class Keys {
 export function keyLabel() {
   const r = spawnSync('defaults', ['read', 'com.apple.HIToolbox', 'AppleCurrentKeyboardLayoutInputSourceID'], { encoding: 'utf8' });
   if (!/French|Belgian/i.test(r.stdout ?? '')) return k => k;
-  const azerty = { A: 'Q', Q: 'A', W: 'Z', Z: 'W', M: ',' };
+  const azerty = { A: 'Q', Q: 'A', W: 'Z', Z: 'W', M: ',', Comma: ';', Period: ':', Slash: '!', Semicolon: 'M', Quote: 'ù', LeftBracket: '^', RightBracket: '$' };
   return k => (azerty[k] ? `${azerty[k]} (AZERTY; QWERTY ${k})` : k);
 }
 

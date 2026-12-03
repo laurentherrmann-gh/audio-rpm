@@ -83,6 +83,7 @@ if (what === 'keys') {
   writeFileSync(BINDINGS, JSON.stringify(found, null, 1) + '\n');
   console.log('\nFound:');
   for (const [k, v] of Object.entries(found)) console.log(`  ${k.padEnd(10)} ${v ? label(v.key) : 'NONE of the keys tried: say which key the game uses (Options → Controls → keyboard)'}`);
+  if (!found.gearUp || !found.gearDown) console.log('No gear key answered: if the gearbox is automatic (gears change on their own), set it to manual in the game; revs needs neutral.');
   console.log(`Saved to ${path.relative(ROOT, BINDINGS)}.`);
 } else if (what === 'text') {
   const { screenText } = await import('./lib/mac.js');
