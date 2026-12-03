@@ -165,7 +165,7 @@ if (what === 'keys') {
     const guard = await gameInFront(keys);
     const menus = new Menus({ keys, guard, read: () => screenText(shot), log: s => console.log(s) });
     await menus.toVehicleSelect();
-    let v = menus.vehicle();
+    let v = await menus.vehicle();
     if (!v.of) throw new Error(`vehicle select, but no "NN / NN" read (read: ${v.name})`);
     console.log(`vehicle select: ${v.of} cars, starting at ${v.at}\n`);
     const seen = new Set();
@@ -176,8 +176,8 @@ if (what === 'keys') {
       console.log(`${String(v.at).padStart(3)} / ${v.of}  ${v.name.padEnd(34)} → ${m.car} (${m.score.toFixed(2)}${m.next > m.score - 0.1 ? `, ${m.runnerUp} ${m.next.toFixed(2)}` : ''})`);
       const was = v.at;
       await menus.press('Right');
-      v = menus.vehicle();
-      for (let i = 0; i < 3 && (v.at === was || !v.at); i++) { await sleep(500); v = menus.vehicle(); }
+      v = await menus.vehicle();
+      for (let i = 0; i < 3 && (v.at === was || !v.at); i++) { await sleep(500); v = await menus.vehicle(); }
       if (!v.at) throw new Error('lost the place in the list');
     }
     await menus.backToMain();

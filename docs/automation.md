@@ -180,9 +180,39 @@ exact letters (accents folded) and 8 by a clear margin. The 30 others of the lis
 this game's Free Roam (DLC: the 2019 rallycross cars, Imprezas and Focuses of the 2000s, …). Renault
 Megane RS RX against its 2019 version is the one to check from the telemetry.
 
+## The loop: every car on its own (`npm run drive-all`)
+
+`npm run drive-all -- --cars "Peugeot 205 GTI,Lancia Stratos"` or `-- --all [--from N]`, the game on
+its main menu (Freeplay tab), every car with the manual gearbox. Per car, about 2 minutes:
+
+1. Main menu → FREE ROAM → conditions (CONFIRM) → vehicle select. Key sequences are sent without
+   looking, 130 ms apart, the screen read only where it decides something: Up, Left, Left, Down,
+   Right reaches FREE ROAM from any tile (then checked); Return again every 2.5 s while the menu
+   stays ("Communicating with server…" just after a quit: it takes no keys then).
+2. The car at its place in the list (`cars-in-game.json`): all the presses at once, then one look.
+   Right goes round from 52 to 1, Left stops at 1. The name comes in letter by letter: read until two
+   readings agree, and matched to the car asked for.
+3. Through loading (Return every 2.5 s skips a video), Start in the service area; out when the
+   telemetry runs. Its idle, max rpm and gears must be the car's (`samples/dr2-cars.json`, ±3%).
+4. The camera: the game keeps it from one car to the next, but one picture cannot tell it for another
+   car (cockpit against the E30's reads dash or helmet). One turn of the 7 cameras (4 s), two ways
+   that must agree: the order nearest the E30's pictures (by shape, light aside: `shapeDistance`),
+   and the cameras that look most alike, chase-near → chase-far, among the turn's two most alike
+   neighbours (the Mini's bumper and bonnet look as alike). The turn is kept
+   (`recordings/cameras/<car>.json`, and `.cycle.json` in the order taken).
+5. Tier A (35 s) on chase-far, then on cockpit, each recorded. Then quit (Escape, Up, Return, Up,
+   Return, without looking; finished by looking if a key was lost).
+
+Screen readings: 0.5 s (screenshot 0.2 as PNG, OCR 0.3). JPEG is quicker but the OCR misses the menus'
+small red titles in it; Vision's fast OCR reads nothing there. A waiting menu keeps what it saw
+(`recordings/menus/wait-<s>.png`).
+
+First runs (3 December 2026): 7 cars, 2 recordings each, 103-119 s a car (Peugeot 205 GTI, Lancia
+Stratos, Subaru Impreza 1995, Mini Cooper S, Ford Escort Mk II, Ford Fiesta Rallycross (Mk7), Lancia
+Delta S4): all 52 would take about 1h45.
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right
-66-92% against the game's rpm instead of 20-36%. Next: the menu loop (each car: pick it, check it
-from the telemetry, Tier A outside and inside, back), then check the curve and the camera groups on
-the second car.
+66-92% against the game's rpm instead of 20-36%. Next: learn the 7 new cars' curves and check them
+(eval-recording, chase-far against cockpit), then `drive-all -- --all`.

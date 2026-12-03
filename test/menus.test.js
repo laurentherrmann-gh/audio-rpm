@@ -19,6 +19,7 @@ test('a car read from vehicle select is matched to the car list, OCR slips and a
 test('the screen is told from its text, and vehicle select read without the Mac\'s menu bar', () => {
   assert.equal(screenOf([at('/ MAIN MENU', 0.1, 0.1), at('FREE ROAM', 0.4, 0.6)]), 'main');
   assert.equal(screenOf([at('Continue', 0.1, 0.2), at('Recover Vehicle', 0.1, 0.3), at('Return to Service Area', 0.1, 0.35)]), 'pause', 'not the service area');
+  assert.equal(screenOf([at('AEONDITONS SELECT', 0.08, 0.12), at('FREE ROAM', 0.08, 0.2), at('Stage Conditions', 0.08, 0.3)]), 'conditions', 'its title misread');
   assert.equal(screenOf([at('EXIT GAME', 0.4, 0.4), at('Are you sure you want to exit the game?', 0.4, 0.45)]), 'exit');
   const v = vehicleOf([at('Window', 0.15, 0.01), at('dirtrally2.exe', 0.05, 0.01), at('/ VEHICLE SELECT', 0.08, 0.13), at('PEUGEOT', 0.08, 0.2), at('205 GTI', 0.08, 0.24), at('05 / 52', 0.9, 0.55)]);
   assert.deepEqual(v, { name: 'PEUGEOT 205 GTI', at: 5, of: 52 });

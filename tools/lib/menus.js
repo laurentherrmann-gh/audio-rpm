@@ -29,7 +29,7 @@ export function screenOf(lines) {
   if (/EXIT GAME/.test(all)) return 'exit';
   if (/ARE YOU SURE YOU WANT TO QUIT/.test(all)) return 'quit';
   if (/VEHICLE SELECT/.test(all)) return 'vehicle';
-  if (/CONDITIONS SELECT/.test(all)) return 'conditions';
+  if (/ONDI?T[I1]?ONS SELECT|STAGE CONDITIONS/.test(all)) return 'conditions'; // the title's red letters are often misread ("AEONDITONS")
   if (/PAUSE MENU|RECOVER VEHICLE/.test(all)) return 'pause'; // before the service area: it offers "Return to Service Area"
   if (/SERVICE AREA/.test(all)) return 'service';
   if (/MAIN MENU/.test(all)) return 'main';
@@ -69,10 +69,17 @@ export const freeRoamLit = lines => litTile(lines) === 'FREE ROAM';
  * the screen now, `guard()` throws when the game is no longer in front.
  */
 export class Menus {
-  constructor({ keys, read, guard = async () => {}, log = () => {}, settle = 700 }) { Object.assign(this, { keys, read, guard, log, settle }); }
+  /**
+   * `gap`: between keys of a sequence sent without looking (the game takes them at that pace);
+   * `settle`: after the last, before the screen is read.
+   */
+  constructor({ keys, read, guard = async () => {}, log = () => {}, settle = 350, gap = 130 }) { Object.assign(this, { keys, read, guard, log, settle, gap }); }
 
-  async press(key, times = 1) {
-    for (let i = 0; i < times; i++) { await this.guard(); this.keys.tap(key, 90); await sleep(this.settle); }
+  /** Keys one after the other without looking ('Right' or ['Up', 'Left', 'Left']), `times` over; then settle. */
+  async press(keys, times = 1) {
+    const seq = [].concat(keys);
+    for (let i = 0; i < times; i++) for (const key of seq) { await this.guard(); this.keys.tap(key, 50); await sleep(this.gap); }
+    await sleep(this.settle);
   }
 
   /** The screen now: { screen, lines }. */
@@ -85,7 +92,7 @@ export class Menus {
     while (Date.now() - t0 < seconds * 1000) {
       last = this.now();
       if (want.includes(last.screen)) return last;
-      await sleep(400);
+      await sleep(100); // a reading takes 0.4 s itself
     }
     throw new Error(`waited ${seconds} s for ${want.join(' or ')}, the screen is ${last?.screen ?? 'not one known'}`);
   }
@@ -100,7 +107,9 @@ export class Menus {
     if (screen === 'exit') { await this.press('Escape'); ({ screen, lines } = this.now()); } // "exit the game?": Back (never Return: YES would quit)
     if (screen !== 'main') throw new Error(`not on the main menu (the screen is ${screen ?? 'not one known'})`);
     if (!lines.some(l => /FREE ROAM/i.test(l.text))) throw new Error('the main menu is not on its Freeplay tab (no FREE ROAM tile)');
-    // FREE ROAM is the middle tile of the lower row: from the lit tile, one key at a time, checked
+    // FREE ROAM is the middle tile of the lower row: from any tile, Up, Left, Left, Down, Right; checked,
+    // and else from the lit tile one key at a time
+    if (!freeRoamLit(lines)) { await this.press(['Up', 'Left', 'Left', 'Down', 'Right']); lines = this.read(); }
     const [tr, tc] = TILES['FREE ROAM'];
     for (let step = 0; step < 8 && !freeRoamLit(lines); step++) {
       const lit = litTile(lines);
@@ -113,20 +122,105 @@ export class Menus {
     }
     if (!freeRoamLit(lines)) throw new Error(`could not reach the FREE ROAM tile (lit: ${litTile(lines) ?? 'none'})`);
     this.log('main menu: FREE ROAM');
-    await this.press('Return');
-    await this.waitFor('conditions', 30); // a loading screen first
-    return this.confirmConditions();
+    // Return, again while the main menu stays: just after quitting a drive it is "Communicating with
+    // server..." a while and takes no keys
+    const t0 = Date.now();
+    let pressed = 0;
+    while (Date.now() - t0 < 40000) {
+      const busy = lines.some(l => /COMMUNICATING/i.test(l.text)), screen = screenOf(lines);
+      if (screen === 'conditions') return this.confirmConditions();
+      if ((screen === 'main' || screen === null) && freeRoamLit(lines) && !busy && Date.now() - pressed > 2500) {
+        if (pressed) this.log('main menu: Return once more');
+        await this.press('Return'); pressed = Date.now();
+      }
+      if (Date.now() - (this.told ?? 0) > 5000) { this.told = Date.now(); this.log(`  waiting: screen ${screen ?? 'unknown'}, lit ${litTile(lines) ?? 'none'}${busy ? ', communicating with the server' : ''}`); }
+      await sleep(100);
+      lines = this.read();
+    }
+    throw new Error('FREE ROAM did not open');
   }
 
   /** Conditions select: Down to CONFIRM, Return, and wait for vehicle select. */
   async confirmConditions() {
     this.log('conditions: confirm');
-    await this.press('Down'); await this.press('Return');
+    await this.press(['Down', 'Return']);
     await this.waitFor('vehicle', 30);
   }
 
-  /** On vehicle select: the car shown now ({ name, at, of }). */
-  vehicle() { return vehicleOf(this.read()); }
+  /** On vehicle select: the car shown now ({ name, at, of }), read until two readings agree (the name comes in letter by letter). */
+  async vehicle() {
+    let v = vehicleOf(this.read());
+    for (let i = 0; i < 6; i++) {
+      await sleep(100);
+      const w = vehicleOf(this.read());
+      if (w.at === v.at && w.name === v.name && w.at) return w;
+      v = w;
+    }
+    return v;
+  }
+
+  /**
+   * On vehicle select, go to `target` (a car list name) at place `at` in the game's list: the shorter
+   * way round, then checked by the name on screen.
+   */
+  async pickCar(target, at, names) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const v = await this.vehicle();
+      if (!v.at || !v.of) throw new Error(`vehicle select, but no place read (read: ${v.name})`);
+      if (v.at === at) {
+        const m = matchCar(v.name, names);
+        if (m.car !== target) throw new Error(`at ${at} the screen shows ${v.name} (${m.car}), not ${target}: the game's list changed? (npm run probe -- catalogue)`);
+        this.log(`vehicle select: ${v.name} (${at} / ${v.of})`);
+        return;
+      }
+      // the cars are always in the same order: all the presses at once, then one look
+      // Right goes round from the last car to the first; Left stops at the first
+      const right = (at - v.at + v.of) % v.of, left = at < v.at ? v.at - at : Infinity;
+      if (attempt) this.log(`vehicle select: at ${v.at}, not ${at} (keys lost): once more`);
+      await this.press(left < right ? 'Left' : 'Right', Math.min(left, right));
+    }
+    throw new Error(`could not reach place ${at} in vehicle select`);
+  }
+
+  /**
+   * After a car is taken: through loading screens and videos (Return skips them) to the service area,
+   * then Start. `live()` says when the car is out (the telemetry runs).
+   */
+  async startFromService(live, seconds = 120) {
+    const t0 = Date.now();
+    let pressed = Date.now(), started = false, liveSince = null;
+    while (Date.now() - t0 < seconds * 1000) {
+      const { screen } = this.now();
+      // out: Start pressed and the telemetry running, or the telemetry running 2 s with no menu on screen
+      // (the service area itself may send it)
+      liveSince = live() ? liveSince ?? Date.now() : null;
+      if (liveSince && (started || (screen === null && Date.now() - liveSince > 2000))) return;
+      if (screen === 'service' && !started) { this.log('service area: Start'); await this.press('Return'); started = true; pressed = Date.now(); continue; }
+      if (screen === 'exit' || screen === 'main' || screen === 'vehicle') throw new Error(`expected the service area, the screen is ${screen}`);
+      if (screen === null && Date.now() - pressed > 2500) { await this.press('Return'); pressed = Date.now(); } // a video or "press to continue"
+      await sleep(100);
+    }
+    throw new Error(`the car was not out after ${seconds} s`);
+  }
+
+  /**
+   * While driving: pause menu → Quit to Main Menu (Up wraps to it) → YES, without looking; then the
+   * main menu after loading. A key lost on the way leaves the pause menu or the question up: finished
+   * by looking.
+   */
+  async quitToMain() {
+    await this.press('Escape'); await sleep(250);
+    await this.press(['Up', 'Return']); await sleep(250);
+    await this.press(['Up', 'Return']);
+    for (let i = 0; i < 4; i++) {
+      const { screen } = await this.waitFor(['main', 'exit', 'pause', 'quit'], 60);
+      if (screen === 'main' || screen === 'exit') return;
+      this.log(`quitting: still on ${screen}, by looking`);
+      if (screen === 'pause') { await this.press(['Up', 'Return']); await this.waitFor('quit', 5); }
+      await this.press(['Up', 'Return']);
+    }
+    throw new Error('could not quit to the main menu');
+  }
 
   /** From vehicle select back to the main menu (Escape twice, checked). */
   async backToMain() {

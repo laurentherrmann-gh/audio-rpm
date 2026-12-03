@@ -22,13 +22,11 @@
 //   --port N         the game's telemetry port (20777); the script listens there and passes the
 //                    packets on to N+1, where the recorder listens
 //   --no-record      drive only
-import { spawn } from 'node:child_process';
-import { createSocket } from 'node:dgram';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDr2Packet } from '../src/dr2-packet.js';
-import { Telemetry, sleep, tierA } from './lib/drive.js';
+import { sleep, tierA } from './lib/drive.js';
+import { listenGame, startRecorder as startRecorderFor } from './lib/rig.js';
 import { slug } from './lib/recording.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,49 +54,11 @@ if (!wanted.length) { console.error('No cameras: recordings/keys.json has no "ca
 if (!switching && wanted.length > 1) { console.error(`To record several cameras, each must be one of keys.json's cameras (${cycle.join(', ') || 'none'}), with recordings/cameras/refs.json and the camera key.`); process.exit(1); }
 const refs = switching ? JSON.parse(readFileSync(REFS, 'utf8')).refs : null;
 
-// The game's telemetry comes here, and is passed on to the recorder of the moment
-const tele = new Telemetry(), sock = createSocket('udp4'), fwd = createSocket('udp4');
-sock.on('message', msg => {
-  if (record) fwd.send(msg, port + 1, '127.0.0.1');
-  try { tele.push(parseDr2Packet(msg)); } catch { /* not a DR2 packet */ }
-});
-try { await new Promise((res, rej) => { sock.once('error', rej); sock.bind(port, res); }); } catch (e) {
-  console.error(`UDP port ${port}: ${e.message}${e.code === 'EADDRINUSE' ? ' (npm run record or SimHub holds it: stop it, this script runs the recorder itself)' : ''}`);
-  process.exit(1);
-}
-const closeAll = () => { try { sock.close(); fwd.close(); } catch { /* closed */ } tele.close(); };
-
-/**
- * Start the recorder for one camera, and wait until its sound comes (its status line says "sound"
- * and not "no sound yet"); once more if it does not. stop() ends it and returns the recording's path
- * without extension, or null.
- */
-async function startRecorder(camera, tries = 2) {
-  let out = '';
-  const proc = spawn(process.execPath, [path.join(ROOT, 'tools/record.js'), '--car', car.car, '--camera', camera, '--port', String(port + 1)], { stdio: ['ignore', 'pipe', 'pipe'] });
-  proc.stdout.on('data', d => { out += d; });
-  proc.stderr.on('data', d => { out += d; });
-  const done = new Promise(res => proc.once('exit', res));
-  const flowing = () => /\d+ s · sound(?!.*STOPPED)/.test(out.split('\n').filter(l => / s · /.test(l)).at(-1) ?? '');
-  for (let i = 0; i < 40 && proc.exitCode === null && !flowing(); i++) await sleep(100);
-  if (proc.exitCode !== null || !flowing()) {
-    if (proc.exitCode === null) { proc.kill('SIGINT'); await done; }
-    console.log(`  The recorder got no sound:\n    ${out.trim().split('\n').join('\n    ')}`);
-    if (tries > 1) { console.log('  Once more.'); return startRecorder(camera, tries - 1); }
-    throw new Error('the recorder got no sound');
-  }
-  return {
-    async stop() {
-      if (proc.exitCode === null) proc.kill('SIGINT');
-      await done;
-      const empty = /\b0 s of sound/.test(out);
-      const lines = empty ? out.trim().split('\n') : out.split('\n').filter(l => /s of sound|lost|No telemetry/.test(l));
-      if (lines.length) console.log('  ' + lines.join('\n  '));
-      const wrote = /Wrote (.+)\.wav/.exec(out)?.[1];
-      return wrote ? path.join(ROOT, wrote) : null;
-    },
-  };
-}
+// The game's telemetry comes here, and is passed on to the recorder of the moment (port + 1)
+let game;
+try { game = await listenGame(port, record); } catch (e) { console.error(e.message); process.exit(1); }
+const { tele } = game, closeAll = game.close;
+const startRecorder = camera => startRecorderFor({ car: car.car, camera, port: port + 1, log: s => console.log(s) });
 
 const mac = await import('./lib/mac.js');
 const keys = await mac.Keys.open();

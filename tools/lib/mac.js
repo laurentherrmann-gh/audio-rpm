@@ -108,7 +108,7 @@ export async function focusGame(keys, tele, log = () => {}) {
 /** A screenshot of the main display, kept as `file` (PNG); returns its small grey copy (smallGrey). */
 export function screenshot(file, w = 64, h = 36) {
   mkdirSync(path.dirname(file), { recursive: true });
-  const shot = spawnSync('screencapture', ['-x', '-t', 'png', file], { encoding: 'utf8' });
+  const shot = spawnSync('screencapture', ['-x', '-t', /\.png$/i.test(file) ? 'png' : 'jpg', file], { encoding: 'utf8' });
   if (shot.status !== 0) throw new Error(`screencapture: ${shot.stderr || shot.error?.message}`);
   return smallGrey(file, w, h);
 }
@@ -139,6 +139,21 @@ export function whichCamera(grey, refs) {
   return { name: d[0]?.name ?? null, d: d[0]?.d ?? Infinity, next: d[1]?.d ?? Infinity };
 }
 
+/**
+ * How unlike two small screenshots are in their shapes, whatever the light: the game's part of the
+ * screen only (below the menu bar and the window's title, above the Dock: rows 7-86%), each picture
+ * brought to the same mean and contrast, 1 - their correlation (0 the same .. 2). For pictures of
+ * another car or another time of day, where pictureDistance only sees the light.
+ */
+export function shapeDistance(a, b, w = 64, h = 36) {
+  const y0 = Math.round(0.07 * h), y1 = Math.round(0.86 * h), pick = p => p.slice(y0 * w, y1 * w);
+  const A = pick(a), B = pick(b), n = A.length;
+  const mean = v => v.reduce((s, x) => s + x, 0) / n, ma = mean(A), mb = mean(B);
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < n; i++) { const x = A[i] - ma, y = B[i] - mb; ab += x * y; aa += x * x; bb += y * y; }
+  return aa && bb ? 1 - ab / Math.sqrt(aa * bb) : 1;
+}
+
 /** How different two small screenshots are: mean absolute difference, 0 (same) .. 1. */
 export function pictureDistance(a, b) {
   let d = 0;
@@ -164,7 +179,8 @@ export function keyLabel() {
 export function screenText(keep = null) {
   const file = keep ?? path.join(BIN, 'screen.png');
   mkdirSync(path.dirname(file), { recursive: true });
-  const shot = spawnSync('screencapture', ['-x', '-t', 'png', file], { encoding: 'utf8' });
+  // PNG: JPEG takes half the time (0.09 s against 0.2) but smears the menus' small red titles
+  const shot = spawnSync('screencapture', ['-x', '-t', /\.png$/i.test(file) ? 'png' : 'jpg', file], { encoding: 'utf8' });
   if (shot.status !== 0) throw new Error(`screencapture: ${shot.stderr || shot.error?.message}`);
   const r = spawnSync(helper('ocr'), [file], { encoding: 'utf8' });
   if (!keep) try { unlinkSync(file); } catch { /* gone */ }

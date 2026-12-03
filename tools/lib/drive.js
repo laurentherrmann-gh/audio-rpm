@@ -187,7 +187,7 @@ export async function limiter({ keys, tele, throttle, seconds = 3, rest = 4 }) {
 
 /**
  * Tier A (docs/automation.md): standing, in neutral, the whole rev range for the sound → rpm curve,
- * in about 45 s: idle, a warm-up hold (learns the trim), a hold every thousand from 2,000 to 90% of the
+ * in about 35 s: idle, a warm-up hold (learns the trim), a hold every thousand from 2,000 to 90% of the
  * redline one after the other, a sweep down and up, blips, the limiter, idle, then 5 brake presses to
  * show it is over.
  * `scale` shortens every duration (the tests).
@@ -205,10 +205,10 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
     return r;
   };
   if (!(await toNeutral({ keys, tele, gearDown: bind.gearDown.key }))) throw new Error(`could not reach neutral (gear ${tele.latest.gear}): Tier A revs standing, in neutral`);
-  // Durations from the first real run (BMW E30): a new hold settles within 0.3-1 s, the revs are back
-  // at idle 1 s after a 400 ms blip and 1.6 s after the limiter.
+  // Durations from the first real runs (BMW E30): a new hold settles within 0.3-1 s (steps of a
+  // thousand: under 0.5 s), the revs are back at idle 1 s after a 400 ms blip, 1.6 s after the limiter.
   const top = 0.9 * redline, fmt = r => `${Math.round(r.mean)} ± ${Math.round(r.sd)}, within ±150 rpm ${(100 * r.within150).toFixed(0)}%`;
-  await run('idle', async () => { await sleep(S(3000)); const r = tele.since(S(2.5)).map(p => p.rpm); return { mean: r.reduce((a, b) => a + b, 0) / Math.max(1, r.length) }; });
+  await run('idle', async () => { await sleep(S(2000)); const r = tele.since(S(1.5)).map(p => p.rpm); return { mean: r.reduce((a, b) => a + b, 0) / Math.max(1, r.length) }; });
   log(`idle ${Math.round(steps.at(-1).mean)} rpm`);
   let trim = 0;
   const hold = async (step, target, seconds, rest = 0) => {
@@ -217,19 +217,19 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
     if (rest) await sleep(S(rest * 1000));
     return r;
   };
-  await hold('warm-up', 3000, 1.5);
+  await hold('warm-up', 3000, 1.2);
   // one hold straight after the other: each step up is only a thousand
-  for (let t = 2000; t <= top; t += 1000) log(`hold ${t}: ${fmt(await hold(`hold ${t}`, t, 2))}`);
-  const lo = 1500, sweep = S(6);
-  log(`sweep down: ${fmt(await hold('sweep down', s => top - (top - lo) * Math.min(1, s / sweep), 6))}`);
-  log(`sweep up: ${fmt(await hold('sweep up', s => lo + (top - lo) * Math.min(1, s / sweep), 6, 1.5))}`);
+  for (let t = 2000; t <= top; t += 1000) log(`hold ${t}: ${fmt(await hold(`hold ${t}`, t, 1.5))}`);
+  const lo = 1500, sweep = S(5);
+  log(`sweep down: ${fmt(await hold('sweep down', s => top - (top - lo) * Math.min(1, s / sweep), 5))}`);
+  log(`sweep up: ${fmt(await hold('sweep up', s => lo + (top - lo) * Math.min(1, s / sweep), 5, 1.2))}`);
   for (const ms of [100, 200, 400]) {
-    const r = await run(`blip ${ms} ms`, () => blip({ keys, tele, throttle, ms, rest: Math.max(S(1.5), ms / 1000 + 0.5) }));
+    const r = await run(`blip ${ms} ms`, () => blip({ keys, tele, throttle, ms, rest: Math.max(S(1.3), ms / 1000 + 0.5) }));
     log(`blip ${ms} ms: up to ${Math.round(r.peak)} rpm`);
   }
-  const lim = await run('limiter', () => limiter({ keys, tele, throttle, seconds: Math.max(1, S(2)), rest: S(2) }));
+  const lim = await run('limiter', () => limiter({ keys, tele, throttle, seconds: Math.max(1, S(1.5)), rest: S(1.8) }));
   log(`limiter: ${Math.round(lim.mean)} rpm (peak ${Math.round(lim.peak)})`);
-  await run('idle', () => sleep(S(2000)));
+  await run('idle', () => sleep(S(1500)));
   // the end, to see in the game: 5 brake presses (the brake lights; the revs do not move in neutral)
   if (endSignal && bind.brake) await run('end signal', async () => { for (let i = 0; i < 5; i++) { keys.tap(bind.brake.key, 300); await sleep(S(600)); } });
   return steps;

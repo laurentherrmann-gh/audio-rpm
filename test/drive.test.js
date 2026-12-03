@@ -115,3 +115,21 @@ test('a game that is not running (no packets, or its clock stopped) is said so, 
   const tele = new Telemetry();
   await assert.rejects(findBindings({ keys: { down() {}, up() {}, tap() {} }, tele }), /not sending, or is paused/);
 });
+
+test('the camera on screen is found from one turn of the cycle, by the order of the pictures', async () => {
+  const { findCameraCycle } = await import('../tools/lib/rig.js');
+  const cycle = ['chase-far', 'bumper', 'bonnet', 'dash', 'cockpit', 'helmet', 'chase-near'];
+  // references: a picture per camera; this car's pictures are the same give or take (another car), and the cycle starts at "dash"
+  const pic = (k, noise) => Array.from({ length: 64 }, (_, i) => Math.sin(i * (k + 1) * 0.37) * 0.5 + 0.5 + noise * Math.sin(i * 7.1 + k));
+  const refs = Object.fromEntries(cycle.map((c, k) => [c, pic(k, 0)]));
+  let at = cycle.indexOf('dash'), presses = 0;
+  const dist = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  const found = await findCameraCycle({ cycle, refs, settle: 0, pictureDistance: dist, shoot: () => pic(at, 0.15), press: async () => { at = (at + 1) % cycle.length; presses++; } });
+  assert.equal(found.now, 'dash');
+  assert.equal(presses, cycle.length, 'a whole turn: back on the camera it started on');
+  assert.equal(at, cycle.indexOf('dash'));
+  assert.ok(found.second > 1.5 * found.d, 'the other orders are clearly worse');
+  assert.match(found.byPair, /dash/, 'the most alike neighbours say the same');
+  assert.ok(found.agree);
+  assert.ok(dist(found.pictures.cockpit, refs.cockpit) < dist(found.pictures.cockpit, refs.dash), 'each picture filed under its camera');
+});

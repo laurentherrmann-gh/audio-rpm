@@ -27,6 +27,7 @@
     "eval-recording": "node tools/eval-recording.js",
     "probe": "node tools/probe.js",
     "drive-car": "node tools/drive-car.js",
+    "drive-all": "node tools/drive-all.js",
     "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {
