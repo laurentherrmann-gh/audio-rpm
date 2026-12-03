@@ -12,6 +12,63 @@
    ],
    "slip": 0.188,
    "source": "bmw-e30-m3-evo-rally--chase-far--20261203-223802.wav"
+  },
+  "DS Automobiles DS 21": {
+   "driven": "all",
+   "ratios": [
+    null,
+    null,
+    null,
+    36.144
+   ],
+   "slip": -1,
+   "source": "ds-automobiles-ds-21--chase-far--20261203-224725.wav"
+  },
+  "Lancia Fulvia HF": {
+   "driven": "front",
+   "ratios": [
+    98.51,
+    71.329,
+    51.648,
+    37.397
+   ],
+   "slip": 0.122,
+   "source": "lancia-fulvia-hf--chase-far--20261203-224813.wav"
+  },
+  "Mini Cooper S": {
+   "driven": "front",
+   "ratios": [
+    124.274,
+    85.737,
+    61.249,
+    45.308
+   ],
+   "slip": 0.105,
+   "source": "mini-cooper-s--chase-far--20261203-224634.wav"
+  },
+  "Peugeot 205 GTI": {
+   "driven": "front",
+   "ratios": [
+    null,
+    null,
+    58.139,
+    48.562,
+    41.425
+   ],
+   "slip": 0.103,
+   "source": "peugeot-205-gti--chase-far--20261203-224957.wav"
+  },
+  "Volkswagen Golf GTI 16v": {
+   "driven": "front",
+   "ratios": [
+    110.959,
+    83.919,
+    65.322,
+    52.332,
+    43.151
+   ],
+   "slip": 0.141,
+   "source": "volkswagen-golf-gti-16v--chase-far--20261203-224903.wav"
   }
  },
  "about": "npm run gear-ratios: per car, the engine rpm per km/h of the driven wheels in each gear (from its pull)"

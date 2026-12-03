@@ -246,7 +246,8 @@ export async function tierA({ keys, tele, bind, redline, log = () => {}, guard =
  * Pull (docs/automation.md): from standing, through every gear on full throttle, straight ahead, for
  * the gear ratios (rpm ÷ the driven wheels' speed, read afterwards from the recording's raw packets) and
  * the sound of the engine under load. Short shifts (at `upAt` × the redline, or after `inGear` s in a
- * gear: the top gear comes at a modest speed, within DirtFish's open ground), then a coast and the brake
+ * gear, once the clutch has been fully in for 0.3 s, at most 5 s: the top gear comes at a modest speed,
+ * within DirtFish's open ground), then a coast and the brake
  * to a stop, and neutral. Stops at once (brake, neutral) if the speed falls suddenly: the car hit
  * something.
  * @returns {Promise<Array<{ step:string, from:number, to:number }>>}
@@ -277,6 +278,7 @@ export async function pull({ keys, tele, bind, redline, gears, log = () => {}, g
     for (let g = 1; g <= gears && !hit; g++) {
       const r = await run(`gear ${g}`, async () => {
         const t0 = performance.now(), peak = [];
+        let engaged = null; // since when the clutch is fully in (the game's automatic clutch slips while the car is slow for the gear)
         for (;;) {
           await sleep(25);
           const p = tele.latest, s = (performance.now() - t0) / 1000;
@@ -285,7 +287,9 @@ export async function pull({ keys, tele, bind, redline, gears, log = () => {}, g
           while (peak.length && s - peak[0][0] > 0.5) peak.shift();
           // a sudden fall in speed on full throttle: something is in the way
           if (p.speed > 3 && p.speed < 0.7 * Math.max(...peak.map(x => x[1]))) { hit = `the speed fell from ${Math.max(...peak.map(x => x[1])).toFixed(1)} to ${p.speed.toFixed(1)} m/s in gear ${g}`; break; }
-          if ((p.rpm >= upAt * redline && s >= S(0.4)) || s >= S(g === 1 ? 2 * inGear : inGear)) break;
+          engaged = p.clutch < 0.05 ? engaged ?? s : null;
+          const firm = engaged !== null && s - engaged >= S(0.3);
+          if ((firm && ((p.rpm >= upAt * redline && s >= S(0.4)) || s >= S(g === 1 ? 2 * inGear : inGear))) || s >= S(5)) break;
         }
         return { speed: tele.latest.speed, rpm: tele.latest.rpm };
       });
