@@ -83,6 +83,9 @@ What the probes found on the real game (BMW E30, French AZERTY keyboard, 3 Decem
   the built-in microphone too), which the recorder filled with silence: the first recordings (00:21
   and 10:40 on 3 December) have it. `npm run record` now reads the device with
   `tools/mac/capture.swift` (Core Audio), which gets all of it (1.00×); `--ffmpeg` goes back.
+- The first Tier A recording with all its sound (BMW E30, chase, `…--20261203-105353`, 121.5 s, none
+  lost) confirms the curve was not the lost sound: sound ÷ game rpm 1.047 at idle, 0.92 around
+  3,000-5,000, 0.89 from 6,000 to the limiter (`npm run eval-recording`).
 
 ## Tier A: one car, one camera
 
@@ -102,7 +105,7 @@ found, `--wait` s to bring it by hand.) It checks that the game's idle and max r
 are the car's (`samples/dr2-cars.json`, within 3%: else another car is in the game), and then, in
 neutral (`tierA` in `tools/lib/drive.js`, about 2 minutes): idle 8 s, a warm-up hold at 3,000 (learns
 the offset), a hold every thousand from 2,000 to 90% of the redline (4 s each), a sweep up and down
-over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle, and 20 brake presses to show
+over 12 s each, blips of 100, 200, 400 ms (twice), the limiter for 3 s, idle, and 5 brake presses to show
 in the game that it is over (brake lights; the revs do not move in neutral). It stops at once if the
 game leaves the front. Besides the recording it writes `<recording>.drive.json`: each step with the
 game's clock at its start and end (`game_time_s` in the telemetry CSV) and what it reached.
