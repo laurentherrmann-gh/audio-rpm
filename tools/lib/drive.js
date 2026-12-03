@@ -22,8 +22,8 @@ export const CANDIDATES = {
   brake: ['Down', 'S', 'W'],
   steerLeft: ['Left', 'A', 'Comma'],
   steerRight: ['Right', 'D', 'M'],
-  gearUp: ['E', 'X', 'A', 'LeftShift'],
-  gearDown: ['Q', 'Z', 'LeftControl'],
+  gearUp: ['S', 'E', 'A', 'LeftShift'],
+  gearDown: ['X', 'Q', 'Z', 'LeftControl'],
 };
 
 export const sleep = ms => new Promise(res => setTimeout(res, ms));
@@ -72,6 +72,7 @@ export class Telemetry {
 export async function findBinding({ keys, tele, kind, candidates, hold = 700, settle = 700, log = () => {}, label = k => k, guard = async () => {} }) {
   for (const key of candidates) {
     await guard();
+    for (let i = 0; i < 30 && !tele.live(); i++) await sleep(100); // the game stalls now and then
     if (!tele.live()) throw new Error('the game is not sending, or is paused: it must be in front, on a stage or in Free Roam (DirtFish)');
     if (kind === 'gearUp' || kind === 'gearDown') {
       const before = tele.latest.gear;
