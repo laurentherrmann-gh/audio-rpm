@@ -223,6 +223,12 @@ Delta S4 91/87%, 205 GTI 70/67, Mini 69/59, Fiesta RX Mk7 65/55, Escort Mk II 57
 the detectors are what fails there (the Stratos's V6, the Impreza's flat four), and at idle (the Mini
 and the Escort read their idle on another tone on one camera).
 
+With the 13 cars of the batch (learn-cars, 3 December 2026: 20 cars with a curve), right with the
+other camera's curve, chase-far/cockpit: Fiat 131 91/78%, Sierra RS500 88/77, 205 T16 84/88, Quattro
+S1 E2 86/52, R5 Turbo 77/73, Kadett 67/71, A110 58/61, Fulvia 58/47, Golf GTI 16v 53/55, Ascona
+53/54, DS 21 53/43, 240Z 41/62. The two cameras' curves agree within 1-3% at both ends for most;
+where they part it is at idle (Fulvia, Golf, 240Z, as the Mini and the Escort).
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right

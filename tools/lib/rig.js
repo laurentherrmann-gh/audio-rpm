@@ -3,7 +3,7 @@
 // camera on screen told from screenshots (docs/automation.md).
 import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDr2Packet } from '../../src/dr2-packet.js';
@@ -42,6 +42,9 @@ export async function startRecorder({ car, camera, port, log = console.log, trie
   if (proc.exitCode !== null || !flowing()) {
     if (proc.exitCode === null) { proc.kill('SIGINT'); await done; }
     log(`  The recorder got no sound:\n    ${out.trim().split('\n').join('\n    ')}`);
+    // what it wrote is empty: away with it, so that learn-cars does not meet it
+    const wrote = /Wrote (.+)\.wav/.exec(out)?.[1];
+    if (wrote) for (const ext of ['.wav', '.json', '.telemetry.bin', '.telemetry.csv']) try { unlinkSync(path.join(ROOT, wrote + ext)); } catch { /* not there */ }
     if (tries > 1) { log('  Once more.'); return startRecorder({ car, camera, port, log, tries: tries - 1 }); }
     throw new Error('the recorder got no sound');
   }
