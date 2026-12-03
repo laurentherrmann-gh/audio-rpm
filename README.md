@@ -49,7 +49,7 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 | Cylinder count from the sound | 72 of 80 cars right, 8 undecided, none wrong |
 | Car recognised from its sound | 72 of 82 right, 1 wrong, 9 not sure |
 | Gear shifts | 85% of the clean shifts found, 8% of the reported ones false: the counted gear drifts after a few shifts |
-| RPM against the game's own (PC version, telemetry; BMW E30, 7 cameras) | the game's sound is not at its rpm (11% below near the limiter): with the car's sound → rpm curve, learned from recordings, right 66-92% while the revs are steady (20-36% without). One car so far |
+| RPM against the game's own (PC version, telemetry; the game's 52 cars, chase-far and cockpit) | the game's sound is not at its rpm (the E30's 11% below near the limiter): with each car's sound → rpm curve, learned from recordings, right 67% while the revs are steady (45% without; chase-far 70%, cockpit 63%; from 96% for the Fiesta R2 down to 17% for the Impreza 1995) |
 | With a co-driver's voice and road noise mixed in (made up, not the game's) | RPM right 86% with the voice 6 dB and the road 10 dB under the engine; shifts 71% found, 13% false. The voice is what costs: lower the game's speech volume if the gear matters |
 
 ## Commands
@@ -67,6 +67,7 @@ Measured on recordings of the game's 82 cars ([docs/measurements.md](docs/measur
 | `npm run record` · `npm run eval-recording` | PC version of the game: record its sound and telemetry together, one recording per car and camera · score the detectors against the game's own rpm and gear. `npm run learn-cars` then learns the car from it ([what to drive](docs/car-sounds.md#what-to-drive)) |
 | `npm run reference-rpm` | the offline reference RPM of a recording, as CSV (and a tacho track) |
 | `npm run analyze -- clip.wav` | replay any recording through the detectors |
+| `npm run drive-all` · `npm run check-recordings` · `npm run eval-recordings` | the Mac picks each car in the game, records it standing on two cameras, and checks the recordings · the detectors against the game's rpm on all of them ([automation](docs/automation.md)) |
 | `npm run listen` | stand-in for SimHub: prints the telemetry it receives |
 | `npm run make-wav` | a test engine sound |
 

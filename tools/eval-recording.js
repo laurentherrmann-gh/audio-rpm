@@ -9,6 +9,8 @@
 // with the telemetry, and everything is then scored at that delay.
 // Writes <recording>.report.md.   --cylinders auto|N detect the count, or take N, instead of the car's
 //                                 --cfg '{json}'     pipeline settings to try
+//                                 --maps-from LIST   the tone maps and curve of those cameras' recordings only
+//                                 --no-tones         no tone map (the curve still)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +102,10 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
 
   // The game's sound against the game's rpm: the combined rpm ÷ the telemetry's, where the revs hold
   // steady, by band of the game's rpm (readings off by more than a third are octave slips, left out).
-  const steadyAt = t => { const c = truth.rpm(t), a = truth.rpm(t - 0.15), b = truth.rpm(t + 0.15); return c > 0 && a > 0 && b > 0 && Math.abs(a / c - 1) <= 0.03 && Math.abs(b / c - 1) <= 0.03 ? c : null; };
+  // Steady enough: the revs move less than 50% a second (with the delay measured to ~10 ms, a reading is
+  // then off by under 0.5%). Not "within 3% for 0.3 s": the keyboard throttle's holds wobble more than
+  // that at low revs (±150 rpm is 7% at 2,000), and the curve had no point between idle and 5,500 rpm.
+  const steadyAt = t => { const c = truth.rpm(t), a = truth.rpm(t - 0.1), b = truth.rpm(t + 0.1); return c > 0 && a > 0 && b > 0 && Math.abs(Math.log(b / a)) / 0.2 <= 0.5 ? c : null; };
   const bands = [];
   for (let lo = 500; lo < 16000; lo += 500) bands.push({ lo, hi: lo + 500, q: [] });
   for (const s of steps) {
@@ -116,6 +121,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
   const rpm = { combined: tally(), pitch: tally(), gyroball: tally(), steady: tally(), moving: tally() };
   const gear = { n: 0, right: 0, sureN: 0, sureRight: 0 };
   let stoodLive = null;
+  const ratios = [];
   for (const s of steps) {
     if (s.stood && stoodLive === null) stoodLive = s.t;
     if (inGap(s.t)) continue;
@@ -126,6 +132,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
       rpm.combined.n++; rpm.combined[g]++;
       const part = moving ? rpm.moving : rpm.steady;
       part.n++; part[g]++;
+      if (!moving) ratios.push({ tr, f: s.f, pd: s.pd, gy: s.gy }); // what each steady moment read, against the truth
     }
     const trNow = truth.rpm(s.t - delay);
     if (trNow > 0) { rpm.pitch.n++; rpm.pitch[grade(s.pd, trNow)]++; rpm.gyroball.n++; rpm.gyroball[grade(s.gy, trNow)]++; }
@@ -153,7 +160,7 @@ export function scoreRecording({ fs, samples, rows, meta = {}, cfg = {}, prepare
   }
   const idleRows = rows.filter(r => r.speed < 0.5 && r.rpm > 0 && r.throttle < 0.05).map(r => r.rpm).sort((x, y) => x - y);
   return {
-    seconds: samples.length / fs, packets: rows.length, delay, curve, lost: meta.lostSeconds ?? 0, rpm, gear,
+    seconds: samples.length / fs, packets: rows.length, delay, curve, lost: meta.lostSeconds ?? 0, rpm, gear, ratios,
     shifts: { real: real.length, found, live: live.length, false: falseOnes.length, delay: delays.length ? delays[delays.length >> 1] : null },
     standing: { game: stoodTrue, seen: stoodLive },
     idleHeard: idleRows.length ? idleRows[idleRows.length >> 1] : null,
@@ -201,8 +208,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // (neither from this very recording: that would be scoring it on what it taught)
   let maps = null, curve = null;
   try {
-    const others = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars?.[meta.carKey]?.parts?.filter(p => p.source !== path.basename(base) + '.wav') ?? [];
-    maps = others.map(p => p.tones).filter(Boolean);
+    let others = JSON.parse(readFileSync(path.join(ROOT, 'samples/dr2/car-profiles.json'), 'utf8')).cars?.[meta.carKey]?.parts?.filter(p => p.source !== path.basename(base) + '.wav') ?? [];
+    // --maps-from chase-far,chase-near: the tone maps and curve of those cameras' recordings only
+    if (opt('maps-from')) { const cams = opt('maps-from').split(','); others = others.filter(p => cams.includes(p.camera)); }
+    maps = argv.includes('--no-tones') ? [] : others.map(p => p.tones).filter(Boolean);
     if (!argv.includes('--no-curve')) curve = mergeCurves(others.map(p => p.curve).filter(Boolean));
   } catch { /* none learned */ }
   const s = scoreRecording({ fs, samples, rows, meta, cfg: opt('cfg') ? JSON.parse(opt('cfg')) : {}, prepare: pipe => {

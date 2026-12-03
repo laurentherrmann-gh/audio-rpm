@@ -249,6 +249,30 @@ RS Cosworth 52/45, Escort Mk II 43/54, Stratos 29/45, Impreza 1995 17/20. Agains
 without the tone map (the 20 cars of both): Stratos +26/+18, 240Z +16, Mini +3/+6; A110 cockpit -18,
 Escort Mk II chase-far -14; the rest within a few points.
 
+All 52 cars recorded (3 December 2026), 51 clean by `npm run check-recordings`. The Speedcar Xtrem
+(revs to 15,265) is the one left: its revs wander ±250-400 rpm in the holds (a light engine on an
+on-off throttle), so its curve has 2 bands; re-record it with a finer hold. Its count, like the Fiesta
+R2's, is the sound's, measured: a four (1.00 of the game's rpm at idle and at 9,500; 1.33 as a three or
+a six). The Megane RS RX is the 2018 one (idle 1650, max 7800; the 2019's 1700, 8000).
+
+### Telling the cameras apart: needed?
+
+Not live: the page never needs to know the camera. Measured on the 52 cars:
+
+- **The curve is the car's.** A car's chase-far and cockpit curves differ by 0.9% at the median above
+  idle (under 2.1% for 90% of the cars). At idle 8 cars differ by more than 5%: one camera misread its
+  idle (Space Star R5 37%, A110 29%, Escort RS Cosworth 22%, Escort Mk II 20%). One curve per car.
+- **A tone map works across cameras**, though best within its group. Scored with the other camera's
+  map against none: chase-far 70% against 65%, cockpit 62% against 58% (30 recordings up 5 points or
+  more, 14 down). On the E30 (all 7 cameras): its chase-far reads 91% with the outside cameras' maps
+  and 91% with the inside ones'; its cockpit 78% with the inside maps, 66% with the outside ones. The
+  page keeps one map per recording and takes whichever fits best, so it needs no camera.
+- **Chase-far reads better than the cockpit**: 70% against 62% (each with the other's maps and curve).
+  Standing in neutral: on a stage the outside cameras hear more gravel and tyres, to be measured.
+
+So: record a car on one outside and one inside camera (as drive-all does), and nothing more. The
+other five cameras add nothing to the curve, and the page does not ask which one is on.
+
 ## Next
 
 The curve is learned and used in the page (docs/measurements.md, "The sound → rpm curve"): right

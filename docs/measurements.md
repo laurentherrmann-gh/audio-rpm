@@ -624,7 +624,50 @@ curve only idle was right (the sound 5% above, within 6%); everything above 2,50
 What is left is mostly the inside cameras' scatter (their double readings, and the holds' looser revs
 there). `eval-rpm` and `eval-shifts` do not use the curve (their reference is read from the sound, and
 they give the tone maps to the pipeline directly, not through `setCars`): the E30 clip reads the same,
-combined 96%. One car so far.
+combined 96%.
+
+### All 52 cars of the game (`npm run eval-recordings`)
+
+The game's 52 cars recorded by drive-all (docs/automation.md), chase-far and cockpit each, 104
+recordings; each scored with the tone maps and curve learned from the car's *other* camera, revs
+steady, within 6% (23 s on 14 cores). This is the benchmark for the detectors against the true rpm,
+beside eval-rpm (the clips, against a reference read from the sound). `--save` writes the table per
+car to `recordings/results-recordings.md`; `--json`/`--vs` compare two runs recording by recording.
+
+| | right | chase-far | cockpit | below 4,000 rpm | above |
+|---|---|---|---|---|---|
+| **as it stands** | **67%** | 70% | 63% | 56% | 81% |
+| no tone maps | 62% | 65% | 58% | 51% | 75% |
+| no curves | 45% | 48% | 43% | 36% | 58% |
+| curve from all the car's recordings (flattering) | 68% | 73% | 64% | 58% | 82% |
+
+From 66% when the curve was learned only where the game's rpm held within 3% for 0.3 s: the keyboard
+throttle's holds wobble more at low revs (±150 rpm is 7% at 2,000), and most curves had no point
+between idle and 5,500 rpm, the line from an idle point (often misread on one camera) standing in.
+Now a moment counts when the revs move less than 50% a second (the delay is measured to ~10 ms).
+The curve is then nearly all it can be (68% with the car's own recordings in it). Best: Fiesta R2
+96/93% (chase-far/cockpit), Evo VI, Delta S4, OMSE Lite, WRX STI RX and NR4 around 90; worst: Impreza
+1995 17/20, Camaro GT4.R 33/13, Stratos 27/42, Polo GTI R5 47/24, Mustang GT4 56/35.
+
+What the worst cars do wrong (each steady moment's reading ÷ the game's rpm): rarely ½ or ×2, mostly a
+neighbouring order of the engine cycle (×7/8, ×9/8, ×3/4 on the V8s; ×1.5 at the Camaro's idle, where
+both detectors agree), and mostly below 4,000 rpm, where the tones are a few Hz apart. Tried and left
+(measured here, no change kept):
+
+- The tone map offered the neighbouring orders (the pitch as order N ± 1, 2 or 4 of the cycle): 63-66%
+  against 66% (25 recordings down 5 points or more, 4 up), also when taken only where the map is
+  sure of them (65-67%). The car's levels shifted by one order fit about as well: the maps (8 rpm
+  bands, 16 orders) referee a few candidates, they do not tell neighbours apart.
+- The tone map as a detector (the rpm on a 1% grid whose levels fit the car best): worse on every car
+  tried but the Camaro (38% against 18%): E30 40% against 89%.
+- Longer windows: the gyroball's FFT at 16,384 (341 ms) 56%; the pitch detector's longest windows ×1.5
+  65%. (The tone maps were learned on 8,192: the first is not quite fair to it, but it fell below
+  4,000 rpm too.)
+- Bands where the car's recordings disagree by more than 5-12% left out of its curve: no change.
+
+The Impreza 1995 (flat four) is its own case: the pitch detector finds nothing most of the time, the
+gyroball reads ×1.6-1.9 at idle and scatters above. What would help these cars is a finer model of
+each car's sound than the tone map (narrower rpm bands, more orders), learned from these recordings.
 
 ## The game's own limits
 

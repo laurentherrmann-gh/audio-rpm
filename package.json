@@ -29,6 +29,7 @@
     "drive-car": "node tools/drive-car.js",
     "drive-all": "node tools/drive-all.js",
     "check-recordings": "node tools/check-recordings.js",
+    "eval-recordings": "node tools/eval-recordings.js",
     "watch-menus": "node tools/watch-menus.js"
   },
   "dependencies": {

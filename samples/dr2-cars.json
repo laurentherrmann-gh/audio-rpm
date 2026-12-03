@@ -821,8 +821,8 @@
    "start": 3240,
    "end": 3280,
    "car": "Speedcar Xtrem",
-   "cylinders": null,
-   "layout": "unknown",
+   "cylinders": 4,
+   "layout": "a four by its sound (as a four 1.00 of the game's rpm at idle, 1.02 near 10,000; as a three or a six 1.33): cylinders is the sound's count",
    "idle": 1540,
    "redline": 15265,
    "gears": 6
