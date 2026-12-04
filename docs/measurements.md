@@ -683,7 +683,11 @@ full throttle) scored the same way with the maps and curves of the car's rev hol
 below 4,000 rpm 67%, above 78%), against 75% for the same camera's rev holds. The rev holds are in
 neutral, with no load: the sound under load is close to theirs, and what the pulls add most is idle
 (half their steady moments) and the low revs after the start. Worst: Impreza 1995 (7%), Alpine A110,
-Fiesta RX Mk8, Metro 6R4.
+Fiesta RX Mk8, Metro 6R4. Learning the maps and curves with the pulls as well gains nothing
+on the rev holds (72%, cockpit 69% → 68%); the pulls then read 73%, but flattered (each car has two or
+three pulls, scored with another's maps): `learn-cars` leaves the pulls out. It measures the curves
+with the idle hold off: with it on, the curves said the sound was at the rpm at idle (the hold puts
+the idle there), and a relearn fell to 69% on the rev holds and 64% on the pulls.
 
 **Tone maps at the sound's rpm: 67% → 70%.** The maps learned from recordings were learned at the
 game's rpm, but the pipeline looks them up at the sound's (the combined rpm, before the curve). A car

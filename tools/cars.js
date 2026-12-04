@@ -64,7 +64,14 @@ function tonesOf(car, curve = null) {
   const { fs, samples } = readWav(car.file), { map, frames } = learnTones(samples, fs, car.cylinders, rpmAt ? { rpmAt, fit: curve ? 0.06 : 0 } : { redline: car.redline });
   return frames >= TONES.minFrames ? map : null;
 }
-const isRecording = file => existsSync(file.replace(/\.wav$/i, '.telemetry.csv'));
+// (drive-all's pulls are left out: learned with them as well, the rev holds score the same, 72%, the
+// cockpit a point less; and the pulls would be scored with another pull of the same car's maps)
+const isPull = file => { try { return JSON.parse(readFileSync(file.replace(/\.wav$/i, '.drive.json'), 'utf8')).program === 'pull'; } catch { return false; } };
+// the curve is the sound against the game's rpm: measured without the idle hold, which puts the game's
+// idle in place of the sound at idle (learned with it, the curves said the sound was at the rpm there:
+// 72% → 69% on the rev holds)
+const SOUND_ONLY = { idleHold: null };
+const isRecording = file => existsSync(file.replace(/\.wav$/i, '.telemetry.csv')) && !isPull(file);
 /** Recordings with telemetry in recordings/. */
 const recordings = () => (existsSync(recDir) ? readdirSync(recDir).filter(f => /\.wav$/i.test(f)).map(f => path.join(recDir, f)).filter(isRecording) : []);
 /**
@@ -78,13 +85,13 @@ function carOfRecording(file) {
   const car = { ...base, file, camera: meta.camera ?? null, recording: true };
   if (meta.idleRpm > 0 && meta.maxRpm > 0) car.revs = { idle: meta.idleRpm, redline: meta.maxRpm, gears: meta.maxGears || null, source: path.basename(file) };
   if (rows.length >= 100 && car.cylinders) {
-    const { fs, samples } = readWav(file), score = scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null } });
+    const { fs, samples } = readWav(file), score = scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null }, cfg: SOUND_ONLY });
     car.delay = score.delay;
     // the sound against the game's rpm, by band (measured without any curve: replay gets no profiles)
     car.curve = score.curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     // measured again once the recording's tone map is learned, with it, as the page reads the car
     // (picked or recognised); without it a V6 like the Metro 6R4's gave 2 bands instead of 11
-    car.curveWith = tones => scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null }, prepare: pipe => { pipe.tones = { [key]: [tones] }; } })
+    car.curveWith = tones => scoreRecording({ fs, samples, rows, meta: { ...meta, cylinders: car.cylinders, scale: car.scale ?? null }, cfg: SOUND_ONLY, prepare: pipe => { pipe.tones = { [key]: [tones] }; } })
       .curve.map(({ lo, hi, n, ratio }) => ({ lo, hi, n, ratio: Number(ratio.toFixed(4)) }));
     car.rpmAt = t => { // the telemetry's rpm at a moment of the sound, where the revs do not move too fast for a spectrum
       const u = t - score.delay;
