@@ -14,6 +14,7 @@ export const HUD = {
   ring: [0.94, 1.065],             // the arc's band, × the ring's radius (its middle)
   white: 200, grey: 40,            // a white pixel: every channel above `white`, channels within `grey`
   step: 0.25,                      // degrees between looks along the ring
+  startGap: 5,                     // degrees from 0 within which the arc may have a gap
   tau: 0.1,                        // the game's smoothing of the arc, s
   // boxes as [x0, y0, x1, y1] × the radius from the centre (y down)
   // (measured on the frames: at a radius of 117 px the speed's digits are 24 px wide, side by side)
@@ -90,7 +91,9 @@ export function readArc(img, dial) {
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
       w += isWhite(data, (y * W + x) * 4); n++;
     }
-    if (n && w / n > 0.5) { last = a; gap = 0; } else if (last !== null && ++gap > gapMax) break;
+    // (a gap is allowed in the first degrees: on the bonnet camera the white bonnet touches the ring
+    // just before 0 and the arc's own edge leaves 2° unlit after it, which read as an empty dial)
+    if (n && w / n > 0.5) { last = a; gap = 0; } else if (last !== null && ++gap > gapMax && HUD.start - a > HUD.startGap) break;
     else if (last === null && HUD.start - a > 12) return null; // nothing white at 0: no dial
   }
   return last === null ? null : (HUD.start - last) / HUD.sweep;

@@ -54,3 +54,14 @@ test('hud: the game\'s smoothing of the arc is undone from the frames so far', (
   assert.ok(Math.abs(out - 0.6) < 0.01);
   assert.equal(u.push(2, null), null);
 });
+
+test('readArc: a white stretch just before 0 and a short unlit edge after it do not end the arc', async () => {
+  const { HUD, readArc } = await import('../public/detectors/hud.js');
+  const W = 300, H = 300, data = new Uint8ClampedArray(W * H * 4), dial = { cx: 150, cy: 150, r: 117 }; // the real dial's size
+  const paint = (a0, a1) => { for (let a = a0; a >= a1; a -= 0.1) for (let k = HUD.ring[0]; k <= HUD.ring[1]; k += 0.005) {
+    const x = Math.round(dial.cx + k * dial.r * Math.cos(a * Math.PI / 180)), y = Math.round(dial.cy - k * dial.r * Math.sin(a * Math.PI / 180)), o = (y * W + x) * 4;
+    data[o] = data[o + 1] = data[o + 2] = 255; data[o + 3] = 255; } };
+  paint(HUD.start, HUD.start - 0.5);           // the bonnet, at 0
+  paint(HUD.start - 3, HUD.start - 0.5 * HUD.sweep); // the arc, after a 2.5° unlit edge
+  assert.ok(Math.abs(readArc({ width: W, height: H, data }, dial) - 0.5) < 0.01);
+});

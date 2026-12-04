@@ -1005,8 +1005,19 @@ car's digits read with the templates of the 51 others (`npm run hud`, `recording
 The sound's 49% is low because a pull's revs move all the time and the sound reaches the page 110 ms
 after the game (CrossOver and BlackHole on this Mac); the HUD is 75 ms ahead of it. Where both are
 there, the HUD's rpm, gear and speed go to SimHub (server.js, while a reading is under 250 ms old) and
-the sound's otherwise. Not measured yet: real driving (stages, other cameras: the cockpit's own
-dashboard behind the cluster), and a capture card's picture (a 16:9 frame without a window's title
+the sound's otherwise.
+
+**Inside the car** the cluster is drawn over the car's own dashboard or bonnet. Six cars (E30, Fiesta
+R5, Mini Cooper S, Stratos, Camaro GT4.R, Speedcar) pulled on the cockpit, helmet, dash and bonnet
+cameras, read with the chase-far pulls' templates (the other cars') and the car's scale: the same as
+outside. Gear right 100% on all 24; speed within 1.5 km/h 88–99% (the Camaro lowest); rpm unsmoothed
+25–40 ms behind, median error 3–31 rpm; right at each moment 82–92% (the Speedcar, 16,000 rpm dial,
+lowest), read on 99–100% of the frames. The bonnet camera needed one change: on the white E30 and
+Fiesta the bonnet touches the ring just before 0, and the arc's edge leaves 2° unlit after it, which
+the reader took for the arc's end (the rpm read 0 on 79% of the E30's frames): a gap is now allowed in
+the arc's first 5° (`HUD.startGap`).
+
+Not measured yet: real driving (stages: scenery and light behind the cluster), and a capture card's picture (a 16:9 frame without a window's title
 bar: the dial at the same place relative to the picture's corner and height, to be checked; the
 reader looks for it again when it loses it).
 
